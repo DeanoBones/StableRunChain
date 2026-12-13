@@ -1641,13 +1641,17 @@ market(){
   return`<h2>Market</h2>${lowEth()}<div class="card"><h3>Sell a horse</h3>${!W.acct?"<p class='mu'>Connect your wallet to sell.</p>":free.length?`<div class="row"><select data-f="sellh">${horseOpts(free,+val("sellh",free[0].id))}</select><label>Price (ACT)${input("sellp","","inputmode=decimal style='width:130px'")}</label><button data-a="sell">List for sale</button></div><p class="mu">Your horse moves into the market. You can take it back any time before it sells. Nobody takes a fee: you get the full price.</p>`:"<p class='mu'>No horse free to sell.</p>"}</div>
   ${C.loaded?"":"<p class='mu'>Loading…</p>"}<div class="grid">${sale.map(l=>{const h=S.horses[l.id];return card(h,`<p><b>${actStr(l.price)}</b> · ${isMe(l.seller)?"You":addrLink(l.seller)}</p>${isMe(l.seller)?`<button class="alt" data-a="cancelsale" data-v="${h.id}">Take off market</button>`:`<button data-a="buy" data-v="${h.id}">Buy</button>`} <button class="alt" data-a="horse" data-v="${h.id}">Inspect</button>`)}).join("")||'<p class="mu">Nothing for sale right now.</p>'}</div>`},
 leaders(){
-  const all=horseList().filter(h=>!h.burned),d=view.ld||1600,board=(C.boards&&C.boards[d])||[];
-  const tab=(t,l,f,l2)=>`<div class="card scroll"><h3>${t}</h3><table><tr><th>#</th><th>Horse</th><th>Gen</th><th>Owner</th><th>${l2}</th></tr>${l.slice(0,10).map((h,i)=>`<tr><td>${i+1}</td><td>${link(h.id)}</td><td>${h.gen}</td><td>${ownerName(h.owner)}</td><td>${f(h,i)}</td></tr>`).join("")||"<tr><td colspan=5>Nothing yet.</td></tr>"}</table></div>`;
-  return`<h2>Leaderboard</h2><p><label>Distance for fastest times<select data-c="ld" style="width:auto">${DISTS.map(x=>`<option value="${x}" ${x===d?"selected":""}>${x}m</option>`).join("")}</select></label></p>${tab("Fastest "+d+"m (flat, sunny)",board.map(b=>S.horses[b.id]).filter(Boolean),(h,i)=>fmt(board[i].t/1e6),"Time")}${tab("Most wins",all.filter(h=>h.wins).sort((a,b)=>b.wins-a.wins),h=>h.wins,"Wins")}${tab("Highest rated",[...all].sort((a,b)=>rating(b)-rating(a)),rating,"Rating")}`},
+  const all=horseList().filter(h=>!h.burned),d=view.ld||1600,t=view.lt||0;
+  const best={};
+  Object.values(C.races).filter(r=>r.state===3&&r.result&&r.rtype===t&&r.dist===d).forEach(r=>{const x=r.result;
+    x.ids.forEach((id,i)=>{if(!best[id]||x.totals[i]<best[id].t)best[id]={id,t:x.totals[i],race:r.id,w:x.weather}})});
+  const board=Object.values(best).filter(b=>S.horses[b.id]).sort((a,b)=>a.t-b.t||a.race-b.race).slice(0,10);
+  const tab=(title,l,cols,head)=>`<div class="card scroll"><h3>${title}</h3><table><tr><th>#</th><th>Horse</th><th>Gen</th><th>Owner</th>${head}</tr>${l.map((h,i)=>`<tr><td>${i+1}</td><td>${link(h.id)}</td><td>${h.gen}</td><td>${ownerName(h.owner)}</td>${cols(h,i)}</tr>`).join("")||"<tr><td colspan=6>Nothing yet.</td></tr>"}</table></div>`;
+  return`<h2>Leaderboard</h2><div class="row"><label>Race type<select data-c="lt" style="width:auto">${RLAB.map((l,i)=>`<option value="${i}" ${i===t?"selected":""}>${l}</option>`).join("")}</select></label><label>Distance<select data-c="ld" style="width:auto">${DISTS.map(x=>`<option value="${x}" ${x===d?"selected":""}>${x}m</option>`).join("")}</select></label></div>
+  ${tab("Fastest "+RLAB[t]+" "+d+"m, any weather",board.map(b=>S.horses[b.id]),(h,i)=>`<td><b>${fmt(board[i].t/1e6)}</b></td><td>${WEATHER[board[i].w]}</td><td><button class="alt" data-a="result" data-v="${board[i].race}">Watch #${board[i].race}</button></td>`,"<th>Time</th><th>Weather</th><th></th>")}
+  ${tab("Most wins",all.filter(h=>h.wins).sort((a,b)=>b.wins-a.wins).slice(0,10),h=>`<td>${h.wins}</td>`,"<th>Wins</th>")}
+  ${tab("Highest rated",[...all].sort((a,b)=>rating(b)-rating(a)).slice(0,10),h=>`<td>${rating(h)}</td>`,"<th>Rating</th>")}`}
 };
-async function loadBoards(){
-  const r=await multi(DISTS.map((d,i)=>({to:CFG.race,f:F.leaderboard,args:[i]})));C.boards={};
-  r.forEach((x,i)=>{C.boards[DISTS[i]]=x.ok?x.v[0].filter(e=>N(e[0])>0).map(e=>({t:N(e[0]),id:N(e[1])})):[]})}
 
 /* ============================ GLUE ============================ */
 const ACT={
@@ -1678,7 +1682,6 @@ function render(){
   $("#main").innerHTML=(depth>0?'<p><button class="alt" data-a="back">← Back</button></p>':"")+banner+V[view.p]();
   paintPortraits();
   stopLoop();
-  if(view.p==="leaders"&&!C.boards&&C.loaded)loadBoards().then(()=>view.p==="leaders"&&render()).catch(()=>{});
   if(view.p==="result"){const r=C.races[view.id];if(r&&r.result&&buildReplay(r)){startChainRace(r);if(view.shown){stopLoop();$("#res").hidden=false;$(".stagewrap").hidden=$("#board").hidden=true}}}
   if(keep){const el=document.querySelector('[data-f="'+keep+'"]');if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}}
 document.addEventListener("click",e=>{
@@ -1696,7 +1699,7 @@ document.addEventListener("change",e=>{
   const k=e.target.dataset.c;if(k){if(k==="a"||k==="b")view[k]=+e.target.value;else view[k]=+e.target.value;view.foal=null;render()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeWallet()});
 setInterval(()=>{const t=Date.now()/1000;document.querySelectorAll("[data-cd]").forEach(el=>el.textContent=ago(+el.dataset.cd-t))},1000);
-setInterval(()=>{if(!C.busy&&!C.loading&&!document.hidden&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))&&["races","market","stable"].includes(view.p))refreshAll(true)},45000);
+setInterval(()=>{if(!C.busy&&!C.loading&&!document.hidden&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))&&["races","market","stable","leaders"].includes(view.p))refreshAll(true)},45000);
 try{history.scrollRestoration="manual"}catch(e){}
 if(history.state){view={...history.state.v};depth=history.state.d}
 discover();render();remember(false);

@@ -252,6 +252,7 @@ svg.h{width:100%;max-width:340px;display:block;margin:auto;background:linear-gra
 .cg{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.cg.grid>div{min-width:0}.cmp{margin-bottom:12px}.cmp .comp span{width:70px}.s.odd{font:700 7px/22px var(--f-mono);text-align:center;border:1px solid var(--line)}.s.from0{border-top:4px solid #2f8fd8}.s.from1{border-top:4px solid #9256d9}
 
 #wp[hidden]{display:none}
+canvas.hp{width:100%;display:block;border-radius:6px;margin-bottom:8px}
 .card h3 a{text-decoration:none}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 7px;font-size:12px;color:var(--muted)}
 .up{color:#2a7a3f}.down{color:var(--accent)}
@@ -1087,7 +1088,7 @@ const svgOps=a=>a.map(([d,f,st,w])=>`<path d="${d}" fill="${f||"none"}"${st?` st
 function canvasOps(ctx,a){a.forEach(([d,f,st,w])=>{const p=new Path2D(d);if(st){ctx.strokeStyle=st;ctx.lineWidth=w;ctx.lineCap="round";ctx.stroke(p)}if(f){ctx.fillStyle=f;ctx.fill(p)}})}
 /* original parametric horse illustration */
 let artN=0;
-function art(h){const g=h.t,t=lookR(g),c=COATS[t.coat[0]][1],m=maneOf(t),z=SCALE[t.size[0]],L=t.legs[0],id="clip"+(++artN);
+function artOld(h){const g=h.t,t=lookR(g),c=COATS[t.coat[0]][1],m=maneOf(t),z=SCALE[t.size[0]],L=t.legs[0],id="clip"+(++artN);
  const leg=(x,dx,front)=>`<path d="M${x} 118 l${dx} 34 l-2 30" stroke="${c}" stroke-width="11" fill="none" stroke-linecap="round"/>${L>=3&&L<5||(L===5&&front)||(L===1&&front)||(L===2&&!front)?`<path d="M${x+dx-1} ${L>=4?145:161} l-1 ${L>=4?36:20}" stroke="${EDGE}" stroke-width="12.5"/><path d="M${x+dx-1} ${L>=4?145:161} l-1 ${L>=4?36:20}" stroke="#fff" stroke-width="11"/>`:""}<rect x="${x+dx-9}" y="182" width="14" height="8" rx="2" fill="#222"/>`;
  return`<svg class="h" viewBox="0 0 300 210" role="img" aria-label="${lookText(g)} horse"><g transform="translate(150 190) scale(${z}) translate(-150 -190)">
  <path d="${SH.tail}" fill="${m}"/>${leg(100,-10)}${leg(185,8,1)}${leg(122,6)}${leg(205,-3,1)}
@@ -1096,7 +1097,7 @@ function art(h){const g=h.t,t=lookR(g),c=COATS[t.coat[0]][1],m=maneOf(t),z=SCALE
  <path d="${SH.mane}" fill="${m}"/><circle cx="243" cy="51" r="3" fill="#111" stroke="#fff" stroke-width=".6"/></g></svg>`}
 const bars=h=>STATS.map((s,i)=>`<div class="stat"><span>${s[0]}</span><div class="bar"><i style="width:${stat(h,i)*2.5}%"></i></div><span>${stat(h,i)}/40</span></div>`).join("");
 const link=id=>S.horses[id]?`<a href="#" data-a="horse" data-v="${id}">${esc(S.horses[id].name)}</a>`:"Unknown";
-const card=(h,extra="")=>`<div class="card">${art(h)}<h3>${link(h.id)}</h3><div class="row"><span class="tag">Gen ${h.gen}</span><span class="tag">Rating ${rating(h)}/200</span><span class="tag">Longevity ${h.life}/20</span>${busy(h)?`<span class="tag">${busy(h)}</span>`:""}</div><div class="mu">${lookText(h.t)} · ${h.wins} wins from ${h.runs} races</div>${extra}</div>`;
+const card=(h,extra="")=>`<div class="card">${art(h)}<h3>${link(h.id)}</h3><div class="row"><span class="tag">Gen ${h.gen}</span><span class="tag">Rating ${rating(h)}/200</span><span class="tag">Longevity ${h.life}/20</span>${busy(h)?`<span class="tag">${busy(h)}</span>`:""}</div><div class="mu">${h.wins} wins from ${h.runs} races</div>${extra}</div>`;
 function tree(id,depth){const h=S.horses[id];if(!h)return"";return`<div class="tree"><div class="node">${link(id)}<br><span class="mu">Gen ${h.gen} · Rating ${rating(h)}</span></div>${h.parents&&depth<3?`<div class="kids">${h.parents.map(p=>tree(p,depth+1)).join("")}</div>`:""}</div>`}
 const lookCard=h=>`<div><h3>Appearance</h3>${LOOKS.map(([n,k,l])=>{const d=h.t[k][0],r=h.t[k][1];return`<div class="comp"><span>${n}</span>${l.map((nm,j)=>`<div class="s ${d===j?"on":""}" title="${nm}${d===j?" (Dominant, shown)":""}${r===j?" (Recessive, hidden)":""}"><b class="${r===j?"on":""}"></b></div>`).join("")}<small title="Dominant: ${l[d]}. Recessive: ${l[r]}" style="display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">&nbsp;${l[d]}</small></div>`}).join("")}</div>`;
 function dna(h){return`<p class="mu">Tall block: Dominant gene (used in races). Dot: Recessive gene (breeding only). Green or gold means ON. Pink outline means a mutation at birth.</p><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(270px,1fr))">${STATS.map((s,i)=>`<div><h3>${s[0]}</h3>${s[1].map((n,c)=>`<div class="comp"><span title="${INFO[i][c]}">${n}</span>${[...Array(10).keys()].map(j=>{const x=i*40+c*10+j;return`<div class="s ${h.d[x]?"on":""} ${h.mut[x]?"m":""}" title="Dominant ${h.d[x]?"ON":"OFF"}, Recessive ${h.r[x]?"ON":"OFF"}"><b class="${h.r[x]?"on":""}"></b></div>`}).join("")}<small>&nbsp;${comp(h,i,c)}</small></div>`).join("")}</div>`).join("")}${lookCard(h)}</div>
@@ -1110,7 +1111,7 @@ function compare(a,b,f){const ten=[...Array(10).keys()];
  const[lo,m,hi]=range([...Array(200).keys()].map(x=>odds(a,b,x)));
  const table=`<div class="scroll"><table><tr><th>Stat</th><th>A: ${esc(a.name)} (Gen ${a.gen})</th><th>B: ${esc(b.name)} (Gen ${b.gen})</th><th>Likely foal (8 in 10)</th>${f?`<th>${esc(f.name)}</th><th>vs best parent</th>`:""}</tr>${head}<tr><td><b>Rating</b></td><td>${rating(a)}</td><td>${rating(b)}</td><td>${lo}–${hi} (avg ${m.toFixed(1)})</td>${f?`<td><b>${rating(f)}</b></td><td>${rating(f)-Math.max(rating(a),rating(b))>0?"+":""}${rating(f)-Math.max(rating(a),rating(b))}</td>`:""}</tr></table></div>`;
  const grid=STATS.map((s,i)=>`<div><h3>${s[0]}</h3>${s[1].map((n,c)=>{const base=i*40+c*10,p=ten.map(j=>odds(a,b,base+j));return`<div class="cmp"><div class="mu"><b>${n}</b></div><div class="comp"><span>A</span>${ten.map(j=>cell(a,base+j)).join("")}<small>${comp(a,i,c)}</small></div><div class="comp"><span>B</span>${ten.map(j=>cell(b,base+j)).join("")}<small>${comp(b,i,c)}</small></div><div class="comp"><span>${f?"Foal":"Chance ON"}</span>${f?ten.map(j=>cell(f,base+j,!f.noMark)).join(""):p.map(x=>`<div class="s odd" style="background:rgba(14,42,28,${x.toFixed(2)});color:${x>.5?"#fff":"#0E2A1C"}" title="${Math.round(x*100)}% chance ON">${Math.round(x*100)>=99?"✓":Math.round(x*100)<=1?"✕":Math.round(x*100)}</div>`).join("")}<small>${f?comp(f,i,c):sum(p).toFixed(1)}</small></div></div>`}).join("")}</div>`).join("");
- const traits=`<div class="scroll"><table><tr><th>Appearance (shown / hidden)</th><th>A</th><th>B</th>${f?"<th>Foal</th>":""}</tr>${LOOKS.map(([n,k,l])=>`<tr><td>${n}</td>${[a,b,f].filter(Boolean).map(h=>`<td>${l[h.t[k][0]]} / ${l[h.t[k][1]]}</td>`).join("")}</tr>`).join("")}</table></div>`;
+ const traits=lookCompare(a,b,f);
  return`${table}<p class="mu">Tall block: Dominant. Dot: Recessive. ${f?"The foal is shown as born. The chain does not record which parent each switch came from.":"Chance squares show the % chance the foal's Dominant switch is ON, including mutation. ✓ means 99% or more, ✕ means 1% or less."}</p><div class="grid cg">${grid}</div>${traits}`}
 let LT={coat:0,facelegs:5,pattern:0,mane:0},LTG="facelegs";
 const asTraits=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[v,v]]));
@@ -1305,6 +1306,7 @@ const logsOf=(rc,to,t0)=>(rc.logs||[]).filter(l=>same(l.address,to)&&l.topics&&l
 /* ============================ APP ============================ */
 S={horses:{}};
 const C={total:0,nextRace:1,races:{},studs:[],listings:[],pendS:[],pendB:[],act:0n,eth:0n,allow:{factory:0n,race:0n,market:0n},loaded:false,loading:false,busy:"",err:"",checks:null};
+const MAXU=(1n<<256n)-1n;
 const FORM={};const val=(k,d)=>FORM[k]!==undefined?FORM[k]:d;
 const RTYPES=["flat","dirt","hurdles","chase"],RLAB=["Flat","Dirt","Hurdles","Steeplechase"];
 const me=()=>W.acct,isMe=a=>!!W.acct&&same(a,W.acct);
@@ -1318,6 +1320,22 @@ const ago=s=>{const a=Math.abs(s);const t=a<90?Math.round(a)+" sec":a<5400?Math.
 const ownerName=a=>isMe(a)?"You":same(a,CFG.market)?"Market":short(a);
 const txLink=h=>CFG.explorer+"/tx/"+h;
 const addrLink=a=>`<a href="${CFG.explorer}/address/${a}" target="_blank" rel="noopener" class="mono">${short(a)}</a>`;
+
+/* ---------- improved horse portraits (same drawing as the race) ---------- */
+function art(h){return`<canvas class="hp" data-hid="${h.id}" role="img" aria-label="Portrait of ${esc(h.name)}"></canvas>`}
+function paintPortraits(){
+  document.querySelectorAll("canvas.hp").forEach(cv=>{
+    const h=S.horses[+cv.dataset.hid];if(!h)return;
+    const dpr=Math.min(2,devicePixelRatio||1),W=Math.max(200,Math.round(cv.getBoundingClientRect().width)||300),H=Math.round(W*.78),C2=themeColors();
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+"px";
+    const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);paintTurf(ctx,W,0,H,C2,0);
+    const q=lookR(h.t),hh=h32(lc(h.owner||""),5),hue=hh%360,z=SCALE[q.size[0]];
+    const sk={face:q.face[0],legs:q.legs[0],pattern2:q.pattern[0],coat:COATS[q.coat[0]][1],mane:maneOf(q),c1:`hsl(${hue} 72% 44%)`,c2:`hsl(${(hue+160)%360} 85% 78%)`,pattern:(hh>>>16)%3},s=W/108*z,gy=H*.86;
+    ctx.fillStyle="rgba(0,0,0,.2)";ctx.beginPath();ctx.ellipse(W/2+4*s,gy+1,30*s,4.5*s,0,0,7);ctx.fill();
+    drawHorse(ctx,W/2,gy,s,0,0,sk,((h.id-1)%9)+1)})}
+function lookCompare(a,b,f){
+  const rows=[["A",a],["B",b]].concat(f?[["Foal",f]]:[]);
+  return`<h3 style="margin-top:12px">Appearance</h3><p class="mu">Tall block: shown (Dominant). Dot: hidden (Recessive).</p><div class="grid cg">${LOOKS.map(([n,k,l])=>`<div class="cmp"><div class="mu"><b>${n}</b></div>${rows.map(([lab,h])=>{const d=h.t[k][0],r=h.t[k][1];return`<div class="comp"><span>${lab}</span>${l.map((nm,j)=>`<div class="s ${d===j?"on":""}" title="${nm}${d===j?" (Dominant, shown)":""}${r===j?" (Recessive, hidden)":""}"><b class="${r===j?"on":""}"></b></div>`).join("")}<small title="Dominant: ${l[d]}. Recessive: ${l[r]}" style="display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">&nbsp;${esc(l[d])}</small></div>`}).join("")}</div>`).join("")}</div>`}
 
 /* ---------- horses ---------- */
 function mkHorse(id,inf,gn,own,locked,old){
@@ -1406,8 +1424,8 @@ async function needActAllow(spender,key,amount,label){
   if(C.act<amount)throw new Error("You need "+actStr(amount)+" but your wallet has "+actStr(C.act)+".");
   const cur=(await call(CFG.act,F.allowance,[W.acct,spender]))[0];
   if(cur>=amount)return;
-  await sendTx("Approve "+fmtAct(amount)+" ACT for "+label,CFG.act,F.approve,[spender,amount],status);
-  C.allow[key]=amount}
+  await sendTx("Approve ACT for "+label+" (one-time, unlimited)",CFG.act,F.approve,[spender,MAXU],status);
+  C.allow[key]=MAXU}
 const needEth=()=>{if(C.eth>0n&&C.eth<2n*10n**13n)throw new Error("Your wallet is almost out of ETH on Base. You need a tiny amount (about $0.01) to pay for each transaction.")};
 const nameOk=n=>{n=n.trim().replace(/\s+/g," ");if(n.length<2||n.length>24||new TextEncoder().encode(n).length>31||!/^[A-Za-z0-9 '\-.]+$/.test(n)){toast("Use 2–24 letters, numbers, spaces, apostrophes, hyphens or full stops.");return null}return n};
 const ok=m=>confirm(m);
@@ -1545,7 +1563,7 @@ horse(){const h=S.horses[view.id];if(!h)return C.loaded?"Horse not found.":"Load
     <p class="row"><label>Stud fee (ACT)${input("stud"+h.id,st?fmtAct(st.fee):"0","inputmode=decimal style='width:110px'")}</label>${st?`<button data-a="unstud" data-v="${h.id}">Remove from stud</button><button class="alt" data-a="stud" data-v="${h.id}">Change fee</button>`:`<button class="alt" data-a="stud" data-v="${h.id}">Offer at stud</button>`}</p><p class="mu">At stud, other players can breed with this horse and pay you the fee. You keep the horse, but each use costs it 5 longevity.</p>
     <p class="row"><label>Sell for (ACT)${input("sellp","","inputmode=decimal style='width:110px'")}</label><button class="alt" data-a="sell" data-v="${h.id}">List on market</button><button class="alt" data-a="burn" data-v="${h.id}">Retire / burn</button></p></div>`
     :listedMine?`<div class="card"><h3>For sale at ${actStr(h.sale)}</h3><p class="row"><label>New price (ACT)${input("np"+h.id,"","inputmode=decimal style='width:110px'")}</label><button class="alt" data-a="reprice" data-v="${h.id}">Change price</button><button data-a="cancelsale" data-v="${h.id}">Take off market</button></p></div>`:"");
-  return`${view.fresh?`<div class="card" style="border-color:var(--gold)"><b>Welcome to the stable, ${esc(h.name)}!</b></div>`:""}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:14px"><div class="card">${art(h)}<h2>${esc(h.name)}</h2><div class="mu">#${h.id} · Owner: ${h.burned?"burned":ownerName(h.owner)} · <b>Generation ${h.gen}</b><br>${lookText(h.t)}</div></div><div class="card"><h3>Rating ${rating(h)}/200</h3>${bars(h)}<p>Longevity <b>${h.life}/20</b> ${busy(h)?`· ${busy(h)}`:""}${h.burned?" · Burned":""}<br>Wins <b>${h.wins}</b> from ${h.runs} races<br>Best times (flat, sunny): <b>${DISTS.filter(d=>h.bests[d]).map(d=>d+"m "+fmt(h.bests[d])).join(" · ")||"none yet"}</b></p><p class="mu">Born ${new Date(h.born*1000).toLocaleDateString("en-GB")}. <a href="${CFG.explorer}/token/${CFG.nft}?a=${h.id}" target="_blank" rel="noopener">View on Basescan</a></p></div></div>${acts}
+  return`${view.fresh?`<div class="card" style="border-color:var(--gold)"><b>Welcome to the stable, ${esc(h.name)}!</b></div>`:""}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:14px"><div class="card">${art(h)}<h2>${esc(h.name)}</h2><div class="mu">#${h.id} · Owner: ${h.burned?"burned":ownerName(h.owner)} · <b>Generation ${h.gen}</b></div></div><div class="card"><h3>Rating ${rating(h)}/200</h3>${bars(h)}<p>Longevity <b>${h.life}/20</b> ${busy(h)?`· ${busy(h)}`:""}${h.burned?" · Burned":""}<br>Wins <b>${h.wins}</b> from ${h.runs} races<br>Best times (flat, sunny): <b>${DISTS.filter(d=>h.bests[d]).map(d=>d+"m "+fmt(h.bests[d])).join(" · ")||"none yet"}</b></p><p class="mu">Born ${new Date(h.born*1000).toLocaleDateString("en-GB")}. <a href="${CFG.explorer}/token/${CFG.nft}?a=${h.id}" target="_blank" rel="noopener">View on Basescan</a></p></div></div>${acts}
   <div class="card"><h2>DNA Lab</h2>${dna(h)}</div><div class="card"><h3>Ancestry</h3><div class="scroll">${h.parents?tree(h.id,0):'<span class="mu">Starter horse, no recorded parents.</span>'}</div><h3 style="margin-top:12px">Foals</h3>${h.kids.map(link).join(", ")||'<span class="mu">None yet.</span>'}</div>`},
 races(){
   const rs=Object.values(C.races),t=Date.now()/1000;
@@ -1554,21 +1572,21 @@ races(){
   const card1=r=>{const full=r.entrants.length>=r.maxRunners,prize=r.entryFee*BigInt(r.entrants.length)+r.hostBonus,fullPrize=r.entryFee*BigInt(r.maxRunners)+r.hostBonus,mineIn=r.entrants.filter(e=>isMe(e.owner));
     const started=t>=r.startTime;
     return`<div class="card"><h3>Race #${r.id} · ${RLAB[r.rtype]} ${r.dist}m</h3><span class="mu">Host ${isMe(r.host)?"You":addrLink(r.host)} · ${r.state===2?"Locked, waiting for the result":started?"Start time passed":`Starts ${when(r.startTime)} (<span data-cd="${r.startTime}">${ago(r.startTime-t)}</span>)`}</span>
-    <p>${r.entrants.length}/${r.maxRunners} entered · Entry ${r.entryFee?actStr(r.entryFee):"free"} · Host bonus ${actStr(r.hostBonus)} · <b>Winner gets ${actStr(prize)} now</b>, ${actStr(fullPrize)} if full</p>
+    <p>${r.entrants.length}/${r.maxRunners} entered · Entry ${r.entryFee?actStr(r.entryFee):"free"} · Host bonus ${actStr(r.hostBonus)} · Prize pot <b>${actStr(prize)}</b> now, growing to ${actStr(fullPrize)} if the field fills</p>
     <p class="mu">Runners: ${r.entrants.map(e=>(S.horses[e.horseId]?link(e.horseId):"#"+e.horseId)+(isMe(e.owner)?" (you)":"")).join(", ")||"none yet"}</p>
     <div class="row">${r.state===1&&!started?(full?'<span class="tag">Field is full</span>':W.acct?(free.length?`<select data-f="join${r.id}">${horseOpts(free,+val("join"+r.id,free[0].id))}</select><button data-a="join" data-v="${r.id}">Enter</button>`:'<span class="mu">You have no free horse to enter.</span>'):'<button data-a="wallet">Connect to enter</button>'):""}
     ${r.state===1&&!started?mineIn.map(e=>`<button class="alt" data-a="leave" data-v="${r.id}:${e.horseId}">Withdraw ${esc(S.horses[e.horseId]?S.horses[e.horseId].name:"#"+e.horseId)}</button>`).join(""):""}
     ${(r.state===1&&started)||r.state===2?`<button class="hot" data-a="runrace" data-v="${r.id}">${r.state===2?"Finish race":"Start race"}</button><span class="mu">Anyone can press this once the start time has passed.</span>`:""}
     ${t>r.startTime+7*86400&&(r.state===1||r.state===2)?`<button class="alt" data-a="stale" data-v="${r.id}">Cancel and refund (stuck race)</button>`:""}</div></div>`};
   return`<h2>Races</h2>${lowEth()}${W.acct?"":needWallet()}
-  <details class="card" ${view.create?"open":""}><summary><b>+ Create a race</b></summary><div class="row" style="margin-top:10px">
+  <div class="card"><h3>Create a race</h3><div class="row">
    <label>Race type<select data-f="rtype">${RLAB.map((l,i)=>`<option value="${i}" ${+val("rtype",0)===i?"selected":""}>${l}</option>`).join("")}</select></label>
    <label>Distance<select data-f="rdist">${DISTS.map(d=>`<option value="${d}" ${+val("rdist",1600)===d?"selected":""}>${d}m</option>`).join("")}</select></label>
    <label>Max horses (2–8)<input data-f="rmax" type="number" min="2" max="8" value="${esc(val("rmax",8))}"></label>
    <label>Entry fee (ACT)${input("rfee","0","inputmode=decimal style='width:110px'")}</label>
    <label>Host bonus (ACT)${input("rbonus","0","inputmode=decimal style='width:110px'")}</label>
    <label>Starts at (your time)<input data-f="rstart" type="datetime-local" value="${esc(val("rstart",defStart()))}" style="width:auto"></label>
-   <button data-a="createrace">Create race</button></div><p class="mu">The start must be at least 6 minutes away. The host bonus goes into the prize pot now and comes back if the race is cancelled. When the time arrives, anyone can press “Start race”.</p></details>
+   <button data-a="createrace">Create race</button></div><p class="mu">The start must be at least 6 minutes away. The host bonus goes into the prize pot now and comes back if the race is cancelled. When the time arrives, anyone can press “Start race”.</p><p class="mu"><b>Prize:</b> the winner takes every entry fee plus the host bonus. If the field doesn’t fill, the pot is just smaller: there is nothing left over. If fewer than 2 horses have entered when the race starts, it is cancelled and all fees and your bonus are returned.</p></div>
   <h3>Open and upcoming</h3>${C.loaded?"":"<p class='mu'>Loading…</p>"}${open.map(card1).join("")||'<p class="mu">No open races. Create one above.</p>'}
   <h3>Results</h3>${done.map(r=>{const x=r.result,w=S.horses[x.ids[x.winner]];return`<div class="card row" style="justify-content:space-between"><span><b>Race #${r.id}</b> · ${RLAB[r.rtype]} ${r.dist}m · ${WEATHER[x.weather]} · Winner: ${w?link(w.id):"#"+x.ids[x.winner]}</span><button class="alt" data-a="result" data-v="${r.id}">Watch</button></div>`}).join("")||'<p class="mu">No results yet.</p>'}`},
 result(){
@@ -1578,7 +1596,7 @@ result(){
 breed(){
   if(!W.acct)return`<h2>Breeding</h2>${needWallet()}`;
   const f=view.foal&&S.horses[view.foal];
-  if(f){const a=S.horses[view.pa],b=S.horses[view.pb];return`<h2>${esc(f.name)} is born</h2><div class="grid">${card(f,bars(f))}</div><p></p>${a&&b?`<div class="card"><h3>DNA comparison</h3>${compare(a,b,f)}</div>`:""}<button data-a="again">Breed another pair</button> <button class="alt" data-a="horse" data-v="${f.id}">Inspect ${esc(f.name)}</button>`}
+  if(f){const a=S.horses[view.pa],b=S.horses[view.pb];return`<h2>${esc(f.name)} is born</h2><div class="grid">${card(f,bars(f))}</div><div class="card"><h2>DNA Lab</h2>${dna(f)}</div>${a&&b?`<div class="card"><h3>How the foal compares with its parents</h3>${compare(a,b,f)}</div>`:""}<button data-a="again">Breed another pair</button> <button class="alt" data-a="horse" data-v="${f.id}">Inspect ${esc(f.name)}</button>`}
   const pend=C.pendB.map(p=>`<div class="card"><b>${esc(p.name)}</b> is paid for but not born yet. <button data-a="claim" data-v="breed:${p.pid}">Reveal foal</button></div>`).join("");
   const el=mineFree().filter(h=>h.life>=5);
   const studs=C.studs.filter(s=>{const h=S.horses[s.id];return h&&!h.burned&&!isMe(h.owner)&&same(h.owner,s.owner)&&!h.locked&&h.life>=5});
@@ -1642,6 +1660,7 @@ function render(){
   const banner=(C.busy?`<div class="card" id="busy" style="border-color:var(--gold)">⏳ ${esc(C.busy)}</div>`:"")+(C.err?`<div class="card" style="border-color:var(--accent)">${esc(C.err)} <button class="alt" data-a="reload">Try again</button></div>`:"")+(W.acct&&W.chainId!==CFG.chainId?`<div class="card" style="border-color:var(--accent)">Your wallet is on the wrong network. <button data-a="switchnet">Switch to Base</button></div>`:"");
   const keep=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.f,pos=document.activeElement&&document.activeElement.selectionStart;
   $("#main").innerHTML=(depth>0?'<p><button class="alt" data-a="back">← Back</button></p>':"")+banner+V[view.p]();
+  paintPortraits();
   stopLoop();if(view.p==="looks")testerLoop();
   if(view.p==="leaders"&&!C.boards&&C.loaded)loadBoards().then(()=>view.p==="leaders"&&render()).catch(()=>{});
   if(view.p==="result"){const r=C.races[view.id];if(r&&r.result&&buildReplay(r)){startChainRace(r);if(view.shown){stopLoop();$("#res").hidden=false;$(".stagewrap").hidden=$("#board").hidden=true}}}

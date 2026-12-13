@@ -1301,7 +1301,7 @@ const logsOf=(rc,to,t0)=>(rc.logs||[]).filter(l=>same(l.address,to)&&l.topics&&l
 S={horses:{}};
 const C={total:0,nextRace:1,races:{},studs:[],listings:[],pendS:[],pendB:[],act:0n,eth:0n,allow:{factory:0n,race:0n,market:0n},loaded:false,loading:false,busy:"",err:"",checks:null};
 const MAXU=(1n<<256n)-1n;
-const FORM={};const val=(k,d)=>FORM[k]!==undefined?FORM[k]:d;
+const FORM={};C.watching={};C.seen={};const val=(k,d)=>FORM[k]!==undefined?FORM[k]:d;
 const RTYPES=["flat","dirt","hurdles","chase"],RLAB=["Flat","Dirt","Hurdles","Steeplechase"];
 const me=()=>W.acct,isMe=a=>!!W.acct&&same(a,W.acct);
 const horseList=()=>Object.values(S.horses);
@@ -1376,7 +1376,7 @@ async function loadRaces(){
         entrants:e.ok?e.v[0].map(z=>({owner:z[0],horseId:N(z[1])})):[],result:null};
       if(r.state===3&&x.ok)r.result={seed:x.v[0],weather:N(x.v[1]),winner:N(x.v[2]),ids:x.v[3].map(N),totals:x.v[4].map(N)};
       C.races[id]=r})}
-  tallyRaces()}
+  tallyRaces();liveCheck()}
 function tallyRaces(){
   horseList().forEach(h=>{h.wins=0;h.runs=0;h.bests={}});
   Object.values(C.races).filter(r=>r.state===3&&r.result).forEach(r=>{const x=r.result;
@@ -1476,7 +1476,7 @@ async function doJoin(v){
   await run(async()=>{needEth();await needActAllow(CFG.race,"race",r.entryFee,"the race");await sendTx("Enter race",CFG.race,F.join,[r.id,hid],status);toast("Entered.")})}
 async function doLeave(v){const[rid,hid]=v.split(":").map(Number);await run(async()=>{needEth();await sendTx("Leave race",CFG.race,F.leave,[rid,hid],status);toast("Horse withdrawn, fee returned.")})}
 async function doRunRace(v){
-  const id=+v;await run(async()=>{needEth();
+  const id=+v;C.seen[id]=1;await run(async()=>{needEth();
     for(let loop=0;loop<4;loop++){
       let r=(await call(CFG.race,F.races,[id]));let st=N(r[4]);
       if(st===1){status("Starting the race…");await sendTx("Start race",CFG.race,F.lock,[id],status);r=await call(CFG.race,F.races,[id]);st=N(r[4]);if(st===4){toast("Fewer than 2 runners: the race was cancelled and everyone was refunded.");return}}
@@ -1504,6 +1504,32 @@ async function doUnstud(v){await run(async()=>{needEth();await sendTx("Remove fr
 async function doBurn(v){const h=S.horses[+v];
   if(!ok("Retire and burn "+h.name+" for good?\nThis cannot be undone. The horse leaves your stable permanently (its record stays on the blockchain)."))return;
   await run(async()=>{needEth();await sendTx("Burn horse",CFG.nft,F.burn,[+v],status);view={p:"stable"};toast(h.name+" has left your stable.")})}
+
+/* ---------- live watching: when a race with your horse finishes, jump to it ---------- */
+let liveTitle=null;
+function announce(r){
+  const watching=view.p==="result"&&!view.shown;
+  if(watching){toast("Your race #"+r.id+" has finished. Find it under Races → Results.");return}
+  toast("Your race #"+r.id+" is under way!");
+  if(document.hidden){liveTitle=document.title;document.title="🏇 Your race is live! · Stable Run"}
+  navTo({p:"result",id:r.id,shown:false})}
+function liveCheck(){
+  Object.values(C.races).forEach(r=>{if((r.state===1||r.state===2)&&r.entrants.some(e=>isMe(e.owner)))C.watching[r.id]=1});
+  if(C.busy)return;
+  for(const id of Object.keys(C.watching)){const r=C.races[id];if(!r||C.seen[id])continue;
+    if(r.state===3&&r.result){C.seen[id]=1;delete C.watching[id];announce(r);return}
+    if(r.state===4){C.seen[id]=1;delete C.watching[id];toast("Race #"+id+" was cancelled. Any fee you paid has been returned.")}}}
+async function pollLive(){
+  if(!W.acct||C.busy||C.loading||C.polling)return;
+  const ids=Object.keys(C.watching).filter(id=>{const r=C.races[id];return r&&(r.state===1||r.state===2)});
+  if(!ids.length)return;C.polling=true;
+  try{
+    const res=await multi(ids.map(id=>({to:CFG.race,f:F.races,args:[+id]})));
+    if(res.some((x,i)=>x.ok&&N(x.v[4])!==C.races[ids[i]].state)){
+      await loadRaces();await loadAllHorses();await loadAccount();
+      if(!(view.p==="result"&&!view.shown))render()}}
+  catch(e){}
+  C.polling=false}
 
 /* ---------- replay of finished races (same maths as the contract) ---------- */
 const EVT={explosive:["Explosive start",1,"surge"],longstride:["Long stride burst",1,"surge"],tiring:["Tiring late",0,"tired"],secondwind:["Second wind",1,"surge"],slip:["Slipped",0,"slip"],clip:["Clipped the fence",0,"jump"],stumble:["Stumbled at the fence",0,"jump"],rhythm:["Jumped with rhythm",1,"rhythm"]};
@@ -1640,6 +1666,9 @@ const ACT={
 };
 const where=v=>[v.p,v.id||"",v.foal||""].join("|");
 function remember(push,y){try{history[push?"pushState":"replaceState"]({v:{...view},d:depth,y:y??scrollY},"")}catch(e){}}
+function navTo(v){const before={...view},y=scrollY;view=before;remember(false,y);view=v;depth++;remember(true,0);render();scrollTo(0,0)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&liveTitle){document.title=liveTitle;liveTitle=null}});
+setInterval(pollLive,5000);
 function render(){
   if(!V[view.p]){view={p:"stable"};depth=0}
   $("#wallet").innerHTML=headWallet();

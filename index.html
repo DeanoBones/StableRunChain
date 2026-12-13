@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stable Run on Base</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2214%22%20fill=%22%230e2a1c%22/%3E%3Cpath%20fill=%22%23f3ead8%22%20d=%22M15%2058%20L21%2037%20C20%2027%2024%2017%2032%2011%20L32%203%20L38.500%209%20C41%209.500%2043%2010.500%2045%2012%20L59%2039%20C61%2043%2059%2047%2055%2047.500%20L51%2047%20C49%2046.500%2047%2047.500%2046.500%2049.500%20C45.500%2052.500%2045%2055%2045%2058%20Z%22/%3E%3Cpath%20fill=%22%23d3382a%22%20d=%22M21%2037%20C17%2029%2019%2019%2027%2012%20L31%2014%20C24%2020%2023%2029%2026%2037%20Z%22/%3E%3Ccircle%20cx=%2241%22%20cy=%2222.500%22%20r=%222.300%22%20fill=%22%230e2a1c%22/%3E%3Ccircle%20cx=%2254.500%22%20cy=%2241.500%22%20r=%221.100%22%20fill=%22%230e2a1c%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2214%22%20fill=%22%230e2a1c%22/%3E%3Cpath%20d=%22M19%2012%20C11%2028%2013%2053%2032%2053%20C51%2053%2053%2028%2045%2012%22%20fill=%22none%22%20stroke=%22%23f3ead8%22%20stroke-width=%2210%22%20stroke-linecap=%22butt%22%20stroke-linejoin=%22round%22/%3E%3Cg%20fill=%22%230e2a1c%22%3E%3Ccircle%20cx=%2216.800%22%20cy=%2224%22%20r=%221.900%22/%3E%3Ccircle%20cx=%2247.200%22%20cy=%2224%22%20r=%221.900%22/%3E%3Ccircle%20cx=%2217.800%22%20cy=%2237%22%20r=%221.900%22/%3E%3Ccircle%20cx=%2246.200%22%20cy=%2237%22%20r=%221.900%22/%3E%3Ccircle%20cx=%2223%22%20cy=%2247.500%22%20r=%221.900%22/%3E%3Ccircle%20cx=%2241%22%20cy=%2247.500%22%20r=%221.900%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: one racecard column. The loud moments are the hero banner and the race stage; every other panel stays quiet and print-like. */
@@ -1327,9 +1327,15 @@ function paintPortraits(){
     const sk={face:q.face[0],legs:q.legs[0],pattern2:q.pattern[0],coat:COATS[q.coat[0]][1],mane:maneOf(q),c1:`hsl(${hue} 72% 44%)`,c2:`hsl(${(hue+160)%360} 85% 78%)`,pattern:(hh>>>16)%3},s=W/108*z,gy=H*.86;
     ctx.fillStyle="rgba(0,0,0,.2)";ctx.beginPath();ctx.ellipse(W/2+4*s,gy+1,30*s,4.5*s,0,0,7);ctx.fill();
     drawHorse(ctx,W/2,gy,s,0,0,sk,((h.id-1)%9)+1)})}
+/* chance that the foal's shown (Dominant) look option is j: either parent's copy, 75% their Dominant / 25% their Recessive, 0.5% mutation to a random option */
+function lookOdds(a,b,k,j){
+  const side=h=>{const d=h.t[k][0],r=h.t[k][1];return .995*(.75*(d===j)+.25*(r===j))+.005*.1};
+  return .5*side(a)+.5*side(b)}
 function lookCompare(a,b,f){
   const rows=[["A",a],["B",b]].concat(f?[["Foal",f]]:[]);
-  return`<div><h3>Appearance</h3>${LOOKS.map(([n,k,l])=>`<div class="cmp"><div class="mu"><b>${n}</b></div>${rows.map(([lab,h])=>{const d=h.t[k][0],r=h.t[k][1];return`<div class="comp"><span>${lab}</span>${l.map((nm,j)=>`<div class="s ${d===j?"on":""}" title="${nm}${d===j?" (Dominant, shown)":""}${r===j?" (Recessive, hidden)":""}"><b class="${r===j?"on":""}"></b></div>`).join("")}<small title="Dominant: ${l[d]}. Recessive: ${l[r]}" style="display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">&nbsp;${esc(l[d])}</small></div>`}).join("")}</div>`).join("")}</div>`}
+  return`<div><h3>Appearance</h3>${LOOKS.map(([n,k,l])=>{
+    const p=l.map((_,j)=>lookOdds(a,b,k,j)),best=p.indexOf(Math.max(...p));
+    return`<div class="cmp"><div class="mu"><b>${n}</b></div>${rows.map(([lab,h])=>{const d=h.t[k][0],r=h.t[k][1];return`<div class="comp"><span>${lab}</span>${l.map((nm,j)=>`<div class="s ${d===j?"on":""}" title="${nm}${d===j?" (Dominant, shown)":""}${r===j?" (Recessive, hidden)":""}"><b class="${r===j?"on":""}"></b></div>`).join("")}<small title="Dominant: ${l[d]}. Recessive: ${l[r]}" style="display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">&nbsp;${esc(l[d])}</small></div>`}).join("")}${f?"":`<div class="comp"><span>Chance</span>${p.map((x,j)=>{const c=Math.round(x*100);return`<div class="s odd" style="background:rgba(14,42,28,${x.toFixed(2)});color:${x>.5?"#fff":"#0E2A1C"}" title="${l[j]}: ${(x*100).toFixed(1)}% chance of being shown">${c>=99?"✓":c<=1?"✕":c}</div>`}).join("")}<small title="Most likely appearance" style="display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle">&nbsp;${esc(l[best])}</small></div>`}</div>`}).join("")}</div>`}
 
 /* ---------- horses ---------- */
 function mkHorse(id,inf,gn,own,locked,old){
@@ -1540,7 +1546,7 @@ const defStart=()=>{const d=new Date(Date.now()+3600*1000);d.setMinutes(0,0,0);d
 const needWallet=()=>`<div class="card"><h3>Connect your wallet</h3><p class="mu">Connect a wallet on the Base network to see your stable and play.</p><button data-a="wallet">Connect wallet</button></div>`;
 const lowEth=()=>W.acct&&C.loaded&&C.eth<2n*10n**13n?`<div class="card" style="border-color:var(--accent)"><b>Low on ETH.</b> Every action costs a tiny network fee in ETH on Base (about 1 cent). Add a little ETH to your wallet on Base.</div>`:"";
 const input=(id,def,opts="")=>`<input id="${id}" data-f="${id}" value="${esc(val(id,def))}" ${opts}>`;
-function horseOpts(list,sel){return list.map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} (Gen ${h.gen}, ${rating(h)}, life ${h.life})</option>`).join("")}
+function horseOpts(list,sel,life=true){return list.map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} (Gen ${h.gen}, ${rating(h)}${life?", life "+h.life:""})</option>`).join("")}
 function hcard(h,extra=""){return card(h,extra)}
 const V={
 stable(){
@@ -1600,7 +1606,7 @@ breed(){
   if(!b)return`<h2>Breeding</h2>${lowEth()}${pend}<p>You need a second horse to breed with: one of your own, or one offered at stud by another player.</p>`;
   const total=CFG.breedFee+b.fee;
   return`<h2>Breeding</h2>${lowEth()}${pend}<p class="mu">Costs ${actStr(CFG.breedFee)} (plus the stud fee if you use another player’s horse). Each parent loses 5 longevity. The foal is yours.</p><div class="grid">
-   <div><label>Parent A (yours)<select data-c="a">${horseOpts(el,a.id)}</select></label>${card(a,`<div class="mu">After breeding: longevity ${a.life-5}</div>`)}</div>
+   <div><label>Parent A (yours)<select data-c="a">${horseOpts(el,a.id,false)}</select></label>${card(a,`<div class="mu">After breeding: longevity ${a.life-5}</div>`)}</div>
    <div><label>Parent B<select data-c="b">${bOpts.map(o=>`<option value="${o.h.id}" ${o.h.id===b.h.id?"selected":""}>${esc(o.h.name)} (Gen ${o.h.gen}, ${rating(o.h)}${isMe(o.h.owner)?"":", stud "+fmtAct(o.fee)+" ACT"})</option>`).join("")}</select></label>${card(b.h,`<div class="mu">${isMe(b.h.owner)?"Yours":"At stud: "+actStr(b.fee)} · after breeding: longevity ${b.h.life-5}</div>`)}</div></div><p></p>
    <div class="card"><div class="row"><label>Foal’s name (permanent)${input("fname","","maxlength=24 style='width:220px'")}</label><button data-a="breed">Breed these two (${actStr(total)})</button></div></div>
    <div class="card"><h3>DNA Lab: compare the parents</h3>${compare(a,b.h)}</div>`},

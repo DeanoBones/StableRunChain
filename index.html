@@ -1436,19 +1436,19 @@ const ok=m=>confirm(m);
 
 async function doBuyStarter(){
   if(!W.acct)return openWallet();const n=nameOk(val("sname",""));if(!n)return;
-  if(!ok("Buy a random starter horse called “"+n+"” for "+actStr(CFG.starterPrice)+"?\nThe ACT goes to the game's fee wallet."))return;
+  if(!ok("Acquire a starter thoroughbred, to be named “"+n+"”, for "+actStr(CFG.starterPrice)+"?\nPayment goes to the stud book’s registration wallet."))return;
   await run(async()=>{needEth();
     await needActAllow(CFG.factory,"factory",CFG.starterPrice,"the stable");
     const rc=await sendTx("Buy starter horse",CFG.factory,F.buyStarter,[nameHex(n)],status);
     const lg=logsOf(rc,CFG.factory,EV.starterBought)[0];if(!lg)throw new Error("Bought, but could not read the claim number. Use “Claim” under My Stable.");
     const pid=Number(BigInt(lg.topics[1])),blk=parseInt(rc.blockNumber,16)+1;
-    status("Your horse is being born…");await waitBlock(blk+1,status);
+    status("Your thoroughbred is arriving…");await waitBlock(blk+1,status);
     await finishPending("starter",pid)})}
 async function finishPending(kind,pid){
-  const rc=await sendTx(kind==="starter"?"Claim starter horse":"Reveal foal",CFG.factory,kind==="starter"?F.claimStarter:F.revealBreed,[pid],status);
+  const rc=await sendTx(kind==="starter"?"Claim starter horse":"Welcome the foal",CFG.factory,kind==="starter"?F.claimStarter:F.revealBreed,[pid],status);
   const lg=logsOf(rc,CFG.factory,EV.horseCreated)[0];if(!lg)throw new Error("Done, but could not find the new horse. Check My Stable.");
   const id=Number(BigInt(lg.topics[2]));FORM.sname="";
-  await loadHorses([id]);view=kind==="starter"?{p:"horse",id,fresh:1}:{p:"breed",foal:id,pa:view.a,pb:view.b};toast(kind==="starter"?"Your new horse is here!":"A foal is born!")}
+  await loadHorses([id]);view=kind==="starter"?{p:"horse",id,fresh:1}:{p:"breed",foal:id,pa:view.a,pb:view.b};toast(kind==="starter"?"Welcome to the stable. Your new thoroughbred has arrived.":"A foal is born!")}
 async function doClaim(v){const[kind,pid]=v.split(":");
   await run(async()=>{needEth();const b=await blockNumber(),p=(kind==="starter"?C.pendS:C.pendB).find(x=>x.pid===+pid);
     if(p&&b<=p.block){status("Waiting for the next block…");await waitBlock(p.block+1,status)}
@@ -1457,56 +1457,56 @@ async function doClaim(v){const[kind,pid]=v.split(":");
 async function doBreed(){
   const a=S.horses[view.a],b=S.horses[view.b];if(!a||!b)return;const n=nameOk(val("fname",""));if(!n)return;
   const st=C.studs.find(x=>x.id===b.id&&same(x.owner,b.owner)),fee=isMe(b.owner)?0n:(st?st.fee:0n),total=CFG.breedFee+fee;
-  if(!ok("Breed "+a.name+" with "+b.name+"?\nCost: "+actStr(total)+(fee?" (includes "+actStr(fee)+" stud fee)":"")+".\nEach parent loses 5 longevity. The foal will be called “"+n+"”."))return;
+  if(!ok("Send "+a.name+" to "+b.name+"?\nBreeding fee: "+actStr(total)+(fee?" (includes "+actStr(fee)+" stud fee)":"")+".\nEach parent uses 5 longevity. The foal will be registered as “"+n+"”."))return;
   await run(async()=>{needEth();
     await needActAllow(CFG.factory,"factory",total,"breeding");
     const rc=await sendTx("Breed",CFG.factory,F.breed,[a.id,b.id,nameHex(n)],status);
     const lg=logsOf(rc,CFG.factory,EV.breedStarted)[0];if(!lg)throw new Error("Bred, but could not read the claim number. Use “Reveal” under Breeding.");
     const pid=Number(BigInt(lg.topics[1])),blk=parseInt(rc.blockNumber,16)+1;
-    status("The foal is being born…");await waitBlock(blk+1,status);
+    status("The mare is in foal. Waiting for the birth…");await waitBlock(blk+1,status);
     FORM.fname="";await finishPending("breed",pid)})}
 async function doCreateRace(){
   if(!W.acct)return openWallet();
   const fee=parseAct(val("rfee","0")),bonus=parseAct(val("rbonus","0")),start=Math.floor(new Date(val("rstart",defStart())).getTime()/1000),max=+val("rmax",8);
-  if(fee===null||bonus===null||!(max>=2&&max<=8)||!(start>0)){toast("Check the race settings.");return}
-  if(start<Date.now()/1000+330){toast("Start time must be at least 6 minutes from now.");return}
+  if(fee===null||bonus===null||!(max>=2&&max<=8)||!(start>0)){toast("Please check the race conditions.");return}
+  if(start<Date.now()/1000+330){toast("Allow at least 6 minutes before the start so owners have time to enter.");return}
   const t=+val("rtype",0),d=+val("rdist",1600);
-  if(!ok("Create a "+RLAB[t]+" race over "+d+"m for up to "+max+" horses?\nEntry fee "+actStr(fee)+" per horse. Your host bonus "+actStr(bonus)+" is paid in now (refunded if the race is cancelled)."))return;
+  if(!ok("Create a "+RLAB[t]+" race over "+d+"m for up to "+max+" horses?\nEntry fee "+actStr(fee)+" per horse. Your host bonus of "+actStr(bonus)+" is added to the purse now and returned if the race is called off."))return;
   await run(async()=>{needEth();await needActAllow(CFG.race,"race",bonus,"the race");
-    await sendTx("Create race",CFG.race,F.createRace,[t,d,start,max,fee,bonus],status);toast("Race created.")})}
+    await sendTx("Create race",CFG.race,F.createRace,[t,d,start,max,fee,bonus],status);toast("The race is on the card.")})}
 async function doJoin(v){
   const r=C.races[+v],hid=+val("join"+v,mineFree()[0]&&mineFree()[0].id);if(!r||!hid)return toast("Choose a horse first.");
   if(!ok("Enter "+S.horses[hid].name+" in race #"+r.id+"?\nEntry fee "+actStr(r.entryFee)+"."))return;
-  await run(async()=>{needEth();await needActAllow(CFG.race,"race",r.entryFee,"the race");await sendTx("Enter race",CFG.race,F.join,[r.id,hid],status);toast("Entered.")})}
-async function doLeave(v){const[rid,hid]=v.split(":").map(Number);await run(async()=>{needEth();await sendTx("Leave race",CFG.race,F.leave,[rid,hid],status);toast("Horse withdrawn, fee returned.")})}
+  await run(async()=>{needEth();await needActAllow(CFG.race,"race",r.entryFee,"the race");await sendTx("Enter race",CFG.race,F.join,[r.id,hid],status);toast("Entry accepted.")})}
+async function doLeave(v){const[rid,hid]=v.split(":").map(Number);await run(async()=>{needEth();await sendTx("Leave race",CFG.race,F.leave,[rid,hid],status);toast("Your horse has been withdrawn and the entry fee returned.")})}
 async function doRunRace(v){
   const id=+v;C.seen[id]=1;await run(async()=>{needEth();
     for(let loop=0;loop<4;loop++){
       let r=(await call(CFG.race,F.races,[id]));let st=N(r[4]);
-      if(st===1){status("Starting the race…");await sendTx("Start race",CFG.race,F.lock,[id],status);r=await call(CFG.race,F.races,[id]);st=N(r[4]);if(st===4){toast("Fewer than 2 runners: the race was cancelled and everyone was refunded.");return}}
+      if(st===1){status("Starting the race…");await sendTx("Start race",CFG.race,F.lock,[id],status);r=await call(CFG.race,F.races,[id]);st=N(r[4]);if(st===4){toast("Fewer than two runners: the race was called off and all fees refunded.");return}}
       if(st===2){const sb=N(r[6]);status("Waiting for the deciding block…");await waitBlock(sb+1,status);
         await sendTx("Finish race",CFG.race,F.finish,[id],status);r=await call(CFG.race,F.races,[id]);st=N(r[4]);}
       if(st===3){await loadRaces();view={p:"result",id};return}
-      if(st===4){toast("Race cancelled.");return}}
+      if(st===4){toast("Race called off.");return}}
     throw new Error("The race is still waiting. Press the button again in a minute.")})}
-async function doStale(v){await run(async()=>{needEth();await sendTx("Cancel stale race",CFG.race,F.cancelStale,[+v],status);toast("Race cancelled and refunded.")})}
+async function doStale(v){await run(async()=>{needEth();await sendTx("Cancel stale race",CFG.race,F.cancelStale,[+v],status);toast("Race called off and fees refunded.")})}
 async function doList(){
   const id=+val("sellh",""),price=parseAct(val("sellp",""));if(!id||!price||price<=0n)return toast("Choose a horse and a price.");
-  const h=S.horses[id];if(!ok("List "+h.name+" for "+actStr(price)+"?\nThe horse moves into the market until it sells or you cancel."))return;
+  const h=S.horses[id];if(!ok("List "+h.name+" for "+actStr(price)+"?\nThe horse is held by the market until it sells or you withdraw it."))return;
   await run(async()=>{needEth();
     const ap=(await call(CFG.nft,F.getApproved,[id]))[0];
     if(!same(ap,CFG.market))await sendTx("Allow the market to hold "+h.name,CFG.nft,F.nftApprove,[CFG.market,id],status);
     await sendTx("List for sale",CFG.market,F.mList,[id,price],status);FORM.sellp="";toast(h.name+" is listed.")})}
 async function doBuy(v){const l=C.listings.find(x=>x.id===+v);if(!l)return;
   if(!ok("Buy "+S.horses[l.id].name+" for "+actStr(l.price)+"?"))return;
-  await run(async()=>{needEth();await needActAllow(CFG.market,"market",l.price,"the market");await sendTx("Buy horse",CFG.market,F.mBuy,[l.id],status);view={p:"horse",id:l.id};toast("The horse is yours.")})}
-async function doCancelSale(v){await run(async()=>{needEth();await sendTx("Cancel listing",CFG.market,F.mCancel,[+v],status);toast("Horse returned to your stable.")})}
+  await run(async()=>{needEth();await needActAllow(CFG.market,"market",l.price,"the market");await sendTx("Buy horse",CFG.market,F.mBuy,[l.id],status);view={p:"horse",id:l.id};toast("The horse is now yours.")})}
+async function doCancelSale(v){await run(async()=>{needEth();await sendTx("Cancel listing",CFG.market,F.mCancel,[+v],status);toast("Your horse is back in the stable.")})}
 async function doReprice(v){const p=parseAct(val("np"+v,""));if(!p||p<=0n)return toast("Enter the new price.");await run(async()=>{needEth();await sendTx("Change price",CFG.market,F.mSetPrice,[+v,p],status);toast("Price changed.")})}
 async function doStud(v){const f=parseAct(val("stud"+v,"0"));if(f===null)return toast("Enter a stud fee (0 is allowed).");
-  await run(async()=>{needEth();await sendTx("List at stud",CFG.factory,F.listStud,[+v,f],status);toast("Listed at stud.")})}
-async function doUnstud(v){await run(async()=>{needEth();await sendTx("Remove from stud",CFG.factory,F.removeStud,[+v],status);toast("No longer at stud.")})}
+  await run(async()=>{needEth();await sendTx("List at stud",CFG.factory,F.listStud,[+v,f],status);toast("Now standing at stud.")})}
+async function doUnstud(v){await run(async()=>{needEth();await sendTx("Remove from stud",CFG.factory,F.removeStud,[+v],status);toast("Withdrawn from stud.")})}
 async function doBurn(v){const h=S.horses[+v];
-  if(!ok("Retire and burn "+h.name+" for good?\nThis cannot be undone. The horse leaves your stable permanently (its record stays on the blockchain)."))return;
+  if(!ok("Retire "+h.name+" permanently?\nThis cannot be undone. The horse leaves your stable for good, though its record remains in the stud book."))return;
   await run(async()=>{needEth();await sendTx("Burn horse",CFG.nft,F.burn,[+v],status);view={p:"stable"};toast(h.name+" has left your stable.")})}
 
 /* ---------- live watching: when a race with your horse finishes, jump to it ---------- */
@@ -1559,7 +1559,7 @@ function startChainRace(r){
 /* ---------- wallet UI ---------- */
 function openWallet(){
   discover();const l=walletList(),el=$("#wp");
-  el.innerHTML=`<div class="wallet-picker-card" role="dialog" aria-label="Connect a wallet"><h2>Connect wallet</h2><p>Pick the wallet you use on Base. Your ACT stays in your wallet. The game never holds your keys.</p><div class="wallet-options">${l.length?l.map((w,i)=>`<button class="btn" data-a="pickw" data-v="${i}">${w.info.icon?`<img src="${esc(w.info.icon)}" alt="" width="22" height="22" style="border-radius:4px">`:""} ${esc(w.info.name)}</button>`).join(""):'<p class="mu">No wallet found in this browser. Install MetaMask, Rainbow or Rabby, then reload this page. On a phone, open this page inside your wallet app’s browser.</p>'}</div><button class="btn alt wallet-picker-close" data-a="closew">Close</button></div>`;
+  el.innerHTML=`<div class="wallet-picker-card" role="dialog" aria-label="Connect a wallet"><h2>Connect wallet</h2><p>Choose the wallet you use on Base. Your ACT stays in your own wallet and the stable never holds your keys.</p><div class="wallet-options">${l.length?l.map((w,i)=>`<button class="btn" data-a="pickw" data-v="${i}">${w.info.icon?`<img src="${esc(w.info.icon)}" alt="" width="22" height="22" style="border-radius:4px">`:""} ${esc(w.info.name)}</button>`).join(""):'<p class="mu">No wallet found in this browser. Install MetaMask, Rainbow or Rabby, then reload this page. On a phone, open this page inside your wallet app’s browser.</p>'}</div><button class="btn alt wallet-picker-close" data-a="closew">Close</button></div>`;
   el.hidden=false}
 const closeWallet=()=>{$("#wp").hidden=true};
 async function pickWallet(v){const e=walletList()[+v];closeWallet();try{if(await connectWith(e,false)){toast("Connected "+short(W.acct));await refreshAll()}}catch(err){toast(errText(err))}}
@@ -1573,23 +1573,24 @@ const PAGES={stable:"My Stable",races:"Races",breed:"Breeding",market:"Market",l
 const BUY_URL="https://app.uniswap.org/swap?outputCurrency=0x146cedc4cc1163693e3fe71b9e186383dc45ecf3&chain=base";
 const buyLink=(cls="")=>`<a class="${cls}" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Buy ACT on Uniswap ↗</a>`;
 const defStart=()=>{const d=new Date(Date.now()+3600*1000);d.setMinutes(0,0,0);d.setHours(d.getHours()+1);const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())};
-const needWallet=()=>`<div class="card"><h3>Connect your wallet</h3><p class="mu">Connect a wallet on the Base network to see your stable and play.</p><button data-a="wallet">Connect wallet</button></div>`;
-const lowEth=()=>W.acct&&C.loaded&&C.eth<2n*10n**13n?`<div class="card" style="border-color:var(--accent)"><b>Low on ETH.</b> Every action costs a tiny network fee in ETH on Base (about 1 cent). Add a little ETH to your wallet on Base.</div>`:"";
+const needWallet=()=>`<div class="card"><h3>Connect your wallet</h3><p class="mu">Connect a wallet on the Base network to see your stable.</p><button data-a="wallet">Connect wallet</button></div>`;
+const lowEth=()=>W.acct&&C.loaded&&C.eth<2n*10n**13n?`<div class="card" style="border-color:var(--accent)"><b>Low on ETH.</b> Each transaction needs a small network fee in ETH on Base, about a cent. Please keep a little in your wallet.</div>`:"";
 const input=(id,def,opts="")=>`<input id="${id}" data-f="${id}" value="${esc(val(id,def))}" ${opts}>`;
 function horseOpts(list,sel,life=true){return list.map(h=>`<option value="${h.id}" ${h.id===sel?"selected":""}>${esc(h.name)} (Gen ${h.gen}, ${rating(h)}${life?", life "+h.life:""})</option>`).join("")}
 function hcard(h,extra=""){return card(h,extra)}
 const V={
 stable(){
   if(!W.acct)return`<h2>My Stable</h2>${needWallet()}`;
-  const m=mine().sort((a,b)=>(b.life>0)-(a.life>0)||rating(b)-rating(a)),onSale=horseList().filter(h=>!h.burned&&h.sale&&isMe(h.seller));
-  const pend=C.pendS.map(p=>`<div class="card"><b>${esc(p.name)}</b> has been paid for but not delivered yet. <button data-a="claim" data-v="starter:${p.pid}">Claim horse</button></div>`).join("");
-  return`<h2>My Stable</h2>${lowEth()}${C.loaded&&C.act<CFG.starterPrice?`<div class="card"><b>Need ACT?</b> A starter horse costs ${actStr(CFG.starterPrice)} and you have ${actStr(C.act)}. ${buyLink("btn")}</div>`:""}<p class="mu">${m.filter(h=>h.life>0).length} active, ${m.filter(h=>h.life<=0).length} retired${onSale.length?", "+onSale.length+" for sale":""}. ACT in wallet: <b>${actStr(C.act)}</b></p>${pend}
-  <div class="card"><h3>Buy a starter horse</h3><p class="mu">A random horse with 40–80 switches ON, delivered in a few seconds. Costs <b>${actStr(CFG.starterPrice)}</b>, paid to the game’s fee wallet. First time you buy, your wallet asks you to approve the ACT, then to buy, then to collect the horse.</p><div class="row">${input("sname","","maxlength=24 placeholder='Name your horse'")}<button data-a="buystarter">Buy starter horse</button></div></div>
-  ${C.loaded?"":'<p class="mu">Loading your horses from the blockchain…</p>'}<div class="grid">${m.map(h=>hcard(h,`<button data-a="horse" data-v="${h.id}">Inspect</button>`)).join("")}</div>
+  const SK=[["Rating",h=>rating(h)],["Generation",h=>h.gen],["Longevity",h=>h.life],["Acceleration",h=>stat(h,0)],["Pace",h=>stat(h,1)],["Agility",h=>stat(h,2)],["Stamina",h=>stat(h,3)],["Temperament",h=>stat(h,4)],["Wins",h=>h.wins]],so=view.so||0,sd=view.sd||0;
+  const m=mine().sort((a,b)=>(b.life>0)-(a.life>0)||(sd?1:-1)*(SK[so][1](a)-SK[so][1](b))||rating(b)-rating(a)),onSale=horseList().filter(h=>!h.burned&&h.sale&&isMe(h.seller));
+  const pend=C.pendS.map(p=>`<div class="card"><b>${esc(p.name)}</b> has been paid for and is waiting to be collected. <button data-a="claim" data-v="starter:${p.pid}">Collect horse</button></div>`).join("");
+  return`<h2>My Stable</h2>${lowEth()}${C.loaded&&C.act<CFG.starterPrice?`<div class="card"><b>Need ACT?</b> A starter thoroughbred costs ${actStr(CFG.starterPrice)} and you have ${actStr(C.act)}. ${buyLink("btn")}</div>`:""}<p class="mu">${m.filter(h=>h.life>0).length} active, ${m.filter(h=>h.life<=0).length} retired${onSale.length?", "+onSale.length+" for sale":""}. ACT in wallet: <b>${actStr(C.act)}</b></p>${pend}
+  <div class="card"><h3>Buying your first thoroughbred</h3><p class="mu">Every stable starts somewhere. New owners can acquire a thoroughbred, each arriving with a unique genetic profile of 40–80 active switches that shape its appearance and racing potential. A starter costs <b>${actStr(CFG.starterPrice)}</b>. Owners confirm payment and registration through their connected wallet before welcoming the new arrival into the stable. <a href="#" data-a="go" data-v="guide">Read the guide</a></p><div class="row">${input("sname","","maxlength=24 placeholder='Name your horse'")}<button data-a="buystarter">Buy a thoroughbred</button></div></div>
+  ${C.loaded?"":'<p class="mu">Fetching your horses from the stud book…</p>'}${m.length>1?`<div class="row" style="margin:10px 0"><label>Sort by<select data-c="so" style="width:auto">${SK.map((k,i)=>`<option value="${i}" ${i===so?"selected":""}>${k[0]}</option>`).join("")}</select></label><label>Order<select data-c="sd" style="width:auto"><option value="0" ${sd?"":"selected"}>Highest first</option><option value="1" ${sd?"selected":""}>Lowest first</option></select></label><span class="mu">Retired horses are always listed last.</span></div>`:""}<div class="grid">${m.map(h=>hcard(h,`<button data-a="horse" data-v="${h.id}">Inspect</button>`)).join("")}</div>
   ${onSale.length?`<h3 style="margin-top:18px">Listed on the market</h3><div class="grid">${onSale.map(h=>hcard(h,`<p><b>${actStr(h.sale)}</b></p><button data-a="horse" data-v="${h.id}">Inspect</button>`)).join("")}</div>`:""}`},
 horse(){const h=S.horses[view.id];if(!h)return C.loaded?"Horse not found.":"Loading…";const own=isMe(h.owner),listedMine=h.sale&&isMe(h.seller),st=C.studs.find(x=>x.id===h.id&&same(x.owner,h.owner));
   const acts=!W.acct||h.burned?"":(own&&!h.locked?`<div class="card"><h3>Owner options</h3>
-    <p class="row"><label>Stud fee (ACT)${input("stud"+h.id,st?fmtAct(st.fee):"0","inputmode=decimal style='width:110px'")}</label>${st?`<button data-a="unstud" data-v="${h.id}">Remove from stud</button><button class="alt" data-a="stud" data-v="${h.id}">Change fee</button>`:`<button class="alt" data-a="stud" data-v="${h.id}">Offer at stud</button>`}</p><p class="mu">At stud, other players can breed with this horse and pay you the fee. You keep the horse, but each use costs it 5 longevity.</p>
+    <p class="row"><label>Stud fee (ACT)${input("stud"+h.id,st?fmtAct(st.fee):"0","inputmode=decimal style='width:110px'")}</label>${st?`<button data-a="unstud" data-v="${h.id}">Remove from stud</button><button class="alt" data-a="stud" data-v="${h.id}">Change fee</button>`:`<button class="alt" data-a="stud" data-v="${h.id}">Offer at stud</button>`}</p><p class="mu">Standing at stud lets other owners breed to this horse for your fee. The horse stays in your stable, but each service uses 5 longevity.</p>
     <p class="row"><label>Sell for (ACT)${input("sellp","","inputmode=decimal style='width:110px'")}</label><button class="alt" data-a="sell" data-v="${h.id}">List on market</button><button class="alt" data-a="burn" data-v="${h.id}">Retire / burn</button></p></div>`
     :listedMine?`<div class="card"><h3>For sale at ${actStr(h.sale)}</h3><p class="row"><label>New price (ACT)${input("np"+h.id,"","inputmode=decimal style='width:110px'")}</label><button class="alt" data-a="reprice" data-v="${h.id}">Change price</button><button data-a="cancelsale" data-v="${h.id}">Take off market</button></p></div>`:"");
   return`${view.fresh?`<div class="card" style="border-color:var(--gold)"><b>Welcome to the stable, ${esc(h.name)}!</b></div>`:""}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-bottom:14px"><div class="card">${art(h)}<h2>${esc(h.name)}</h2><div class="mu">#${h.id} · Owner: ${h.burned?"burned":ownerName(h.owner)} · <b>Generation ${h.gen}</b></div></div><div class="card"><h3>Rating ${rating(h)}/200</h3>${bars(h)}<p>Longevity <b>${h.life}/20</b> ${busy(h)?`· ${busy(h)}`:""}${h.burned?" · Burned":""}<br>Wins <b>${h.wins}</b> from ${h.runs} races<br>Best times (any weather):</p>${bestTimes(h)}<p><p class="mu">Born ${new Date(h.born*1000).toLocaleDateString("en-GB")}. <a href="${CFG.explorer}/token/${CFG.nft}?a=${h.id}" target="_blank" rel="noopener">View on Basescan</a></p></div></div>${acts}
@@ -1615,7 +1616,7 @@ races(){
    <label>Entry fee (ACT)${input("rfee","0","inputmode=decimal style='width:110px'")}</label>
    <label>Host bonus (ACT)${input("rbonus","0","inputmode=decimal style='width:110px'")}</label>
    <label>Starts at (your time)<input data-f="rstart" type="datetime-local" value="${esc(val("rstart",defStart()))}" style="width:auto"></label>
-   <button data-a="createrace">Create race</button></div><p class="mu">The start must be at least 6 minutes away. The host bonus goes into the prize pot now and comes back if the race is cancelled. When the time arrives, anyone can press “Start race”.</p><p class="mu"><b>Prize:</b> the winner takes every entry fee plus the host bonus. If the field doesn’t fill, the pot is just smaller: there is nothing left over. If fewer than 2 horses have entered when the race starts, it is cancelled and all fees and your bonus are returned.</p></div>
+   <button data-a="createrace">Create race</button></div><p class="mu">Allow at least 6 minutes before the start. Any host bonus is added to the purse now and returned if the race is called off. Once the start time has passed, anyone may send the field off.</p><p class="mu"><b>Purse:</b> the winner takes every entry fee plus the host bonus. If the field doesn’t fill, the purse is simply smaller. With fewer than two runners the race is called off and all fees and the bonus are returned.</p></div>
   <h3>Open and upcoming</h3>${C.loaded?"":"<p class='mu'>Loading…</p>"}${open.map(card1).join("")||'<p class="mu">No open races. Create one above.</p>'}
   <h3>Results</h3>${done.map(r=>{const x=r.result,w=S.horses[x.ids[x.winner]];return`<div class="card row" style="justify-content:space-between"><span><b>Race #${r.id}</b> · ${RLAB[r.rtype]} ${r.dist}m · ${WEATHER[x.weather]} · Winner: ${w?link(w.id):"#"+x.ids[x.winner]}</span><button class="alt" data-a="result" data-v="${r.id}">Watch</button></div>`}).join("")||'<p class="mu">No results yet.</p>'}`},
 result(){
@@ -1626,23 +1627,23 @@ breed(){
   if(!W.acct)return`<h2>Breeding</h2>${needWallet()}`;
   const f=view.foal&&S.horses[view.foal];
   if(f){const a=S.horses[view.pa],b=S.horses[view.pb];return`<h2>${esc(f.name)} is born</h2><div class="grid">${card(f,bars(f))}</div><div class="card"><h2>DNA Lab</h2>${dna(f)}</div>${a&&b?`<div class="card"><h3>How the foal compares with its parents</h3>${compare(a,b,f)}</div>`:""}<button data-a="again">Breed another pair</button> <button class="alt" data-a="horse" data-v="${f.id}">Inspect ${esc(f.name)}</button>`}
-  const pend=C.pendB.map(p=>`<div class="card"><b>${esc(p.name)}</b> is paid for but not born yet. <button data-a="claim" data-v="breed:${p.pid}">Reveal foal</button></div>`).join("");
+  const pend=C.pendB.map(p=>`<div class="card"><b>${esc(p.name)}</b> is in foal, waiting to be delivered. <button data-a="claim" data-v="breed:${p.pid}">Welcome the foal</button></div>`).join("");
   const el=mineFree().filter(h=>h.life>=5);
   const studs=C.studs.filter(s=>{const h=S.horses[s.id];return h&&!h.burned&&!isMe(h.owner)&&same(h.owner,s.owner)&&!h.locked&&h.life>=5});
-  if(!el.length)return`<h2>Breeding</h2>${lowEth()}${pend}<p>You need a free horse with at least 5 longevity to breed.</p>`;
+  if(!el.length)return`<h2>Breeding</h2>${lowEth()}${pend}<p>To breed you need a rested horse with at least 5 longevity.</p>`;
   const a=el.find(h=>h.id===view.a)||el[0];
   const bOpts=[...el.filter(h=>h!==a).map(h=>({h,fee:0n})),...studs.filter(s=>s.id!==a.id).map(s=>({h:S.horses[s.id],fee:s.fee}))];
   const b=(bOpts.find(o=>o.h.id===view.b)||bOpts[0]);view.a=a.id;view.b=b?b.h.id:null;
-  if(!b)return`<h2>Breeding</h2>${lowEth()}${pend}<p>You need a second horse to breed with: one of your own, or one offered at stud by another player.</p>`;
+  if(!b)return`<h2>Breeding</h2>${lowEth()}${pend}<p>You need a second horse to breed to: another of your own, or a stallion standing at stud with another owner.</p>`;
   const total=CFG.breedFee+b.fee;
-  return`<h2>Breeding</h2>${lowEth()}${pend}<p class="mu">Costs ${actStr(CFG.breedFee)} (plus the stud fee if you use another player’s horse). Each parent loses 5 longevity. The foal is yours.</p><div class="grid">
+  return`<h2>Breeding</h2>${lowEth()}${pend}<p class="mu">The breeding fee is ${actStr(CFG.breedFee)}, plus the stud fee if you use another owner’s horse. Each parent uses 5 longevity. The foal is yours to name and keep.</p><div class="grid">
    <div><label>Parent A (yours)<select data-c="a">${horseOpts(el,a.id,false)}</select></label>${card(a,`<div class="mu">After breeding: longevity ${a.life-5}</div>`)}</div>
    <div><label>Parent B<select data-c="b">${bOpts.map(o=>`<option value="${o.h.id}" ${o.h.id===b.h.id?"selected":""}>${esc(o.h.name)} (Gen ${o.h.gen}, ${rating(o.h)}${isMe(o.h.owner)?"":", stud "+fmtAct(o.fee)+" ACT"})</option>`).join("")}</select></label>${card(b.h,`<div class="mu">${isMe(b.h.owner)?"Yours":"At stud: "+actStr(b.fee)} · after breeding: longevity ${b.h.life-5}</div>`)}</div></div><p></p>
    <div class="card"><div class="row"><label>Foal’s name (permanent)${input("fname","","maxlength=24 style='width:220px'")}</label><button data-a="breed">Breed these two (${actStr(total)})</button></div></div>
    <div class="card"><h3>DNA Lab: compare the parents</h3>${compare(a,b.h)}</div>`},
 market(){
   const sale=C.listings.filter(l=>S.horses[l.id]),free=mineFree();
-  return`<h2>Market</h2>${lowEth()}<div class="card"><h3>Sell a horse</h3>${!W.acct?"<p class='mu'>Connect your wallet to sell.</p>":free.length?`<div class="row"><select data-f="sellh">${horseOpts(free,+val("sellh",free[0].id))}</select><label>Price (ACT)${input("sellp","","inputmode=decimal style='width:130px'")}</label><button data-a="sell">List for sale</button></div><p class="mu">Your horse moves into the market. You can take it back any time before it sells. Nobody takes a fee: you get the full price.</p>`:"<p class='mu'>No horse free to sell.</p>"}</div>
+  return`<h2>Market</h2>${lowEth()}<div class="card"><h3>Sell a horse</h3>${!W.acct?"<p class='mu'>Connect your wallet to sell.</p>":free.length?`<div class="row"><select data-f="sellh">${horseOpts(free,+val("sellh",free[0].id))}</select><label>Price (ACT)${input("sellp","","inputmode=decimal style='width:130px'")}</label><button data-a="sell">List for sale</button></div><p class="mu">Your horse is held by the market until sold. You may withdraw it at any time before then. There is no commission: you receive the full price.</p>`:"<p class='mu'>No horse free to sell.</p>"}</div>
   ${C.loaded?"":"<p class='mu'>Loading…</p>"}<div class="grid">${sale.map(l=>{const h=S.horses[l.id];return card(h,`<p><b>${actStr(l.price)}</b> · ${isMe(l.seller)?"You":addrLink(l.seller)}</p>${isMe(l.seller)?`<button class="alt" data-a="cancelsale" data-v="${h.id}">Take off market</button>`:`<button data-a="buy" data-v="${h.id}">Buy</button>`} <button class="alt" data-a="horse" data-v="${h.id}">Inspect</button>`)}).join("")||'<p class="mu">Nothing for sale right now.</p>'}</div>`},
 leaders(){
   const all=horseList().filter(h=>!h.burned),d=view.ld||1600,t=view.lt||0;
@@ -1657,9 +1658,29 @@ leaders(){
   ${tab("Highest rated",[...all].sort((a,b)=>rating(b)-rating(a)).slice(0,10),h=>`<td>${rating(h)}</td>`,"<th>Rating</th>")}`}
 };
 
+/* Encyclopedia */
+const ENC=[
+["first","Buying your first thoroughbred",`<p>Every stable starts somewhere. New owners can acquire a first thoroughbred straight from the breeders’ ring. Each arrives with its own genetic profile: between 40 and 80 of its 200 racing switches are active, which shapes both its racing potential and its appearance. A starter costs ${"10,000"} ACT and there is no limit on how many an owner may buy.</p><p>Payment and registration are confirmed through your connected wallet. The first time, the wallet asks permission to spend ACT, then to complete the purchase, then to collect the new arrival. Thereafter it is just the purchase and the collection. Starters are Generation 0: they have no recorded parents.</p><p>Don’t expect a champion. A starter’s rating is as likely to be 45 as 75. Most successful stables buy a handful, race them, and build quality through breeding.</p>`],
+["read","Reading a horse",`<p>Every horse is assessed on five aptitudes, each built from four traits, and each trait is made of ten genetic switches. A switch is either on or off. The total number of active switches on the <b>Dominant</b> side is the horse’s <b>rating</b>, out of 200.</p><ul><li><b>Acceleration:</b> gate break, first stride, gear change, explosive start. Quickness off the mark and the burst to take a gap.</li><li><b>Pace:</b> top speed, long stride, momentum, jockey’s finish. Raw speed and the ability to carry it to the line.</li><li><b>Agility:</b> jumping, rhythm, balance, recovery. Vital over fences, and the difference between staying upright and slipping on a wet or frozen track.</li><li><b>Stamina:</b> endurance, deep reserves, second wind, everlasting. How well a horse finishes, and how little it pays for going out fast.</li><li><b>Temperament:</b> patience, consistency, composure, competitiveness. The horse’s head. It decides how reliably the other talents turn up on the day.</li></ul><p>Rating is a guide, not a guarantee. A horse with the right balance for the distance and ground will often beat a higher-rated horse that doesn’t suit.</p>`],
+["dom","Dominant and recessive",`<p>Each horse carries two copies of its genetic code. The <b>Dominant</b> copy is the one that shows: it decides how the horse races and what it looks like. The <b>Recessive</b> copy is carried quietly and never raced, but it is passed on to foals just the same.</p><p>That is why a modest-looking horse can be a valuable broodmare or stallion: a lot of hidden recessive switches can surface in the next generation. The reverse is also true. A flashy horse with little behind it may breed disappointingly.</p>`],
+["longevity","Longevity",`<p>Think of longevity as a horse’s working life. Every horse is foaled with <b>20</b> points. Each time it runs in a race it uses one. Each time it is bred, whether as the mare in your stable or as a stallion standing at stud, it uses five. When it reaches zero the horse is retired: it can no longer race or breed, though it remains in your records, can be sold, and keeps its place in the family tree.</p><p>A horse needs at least 5 left to be bred. Plan the career: a good mare used hard on the track has less to give the paddock, and the reverse.</p><p>You can also retire (burn) a horse permanently at any time while it is not entered in a race. That cannot be undone.</p>`],
+["races","Race types and distances",`<p>Any owner can put on a race. Four types are run, over 1000 to 2000 metres in steps of 200.</p><ul><li><b>Flat:</b> a straight test of speed and stamina on good turf.</li><li><b>Dirt:</b> an unpredictable surface. Results vary more from run to run, so form is less reliable and upsets are more common.</li><li><b>Hurdles:</b> low obstacles. Each costs a little time, and the horse’s jumping decides whether it is cleared cleanly.</li><li><b>Steeplechase:</b> bigger fences, bigger penalties, and more reward for a bold, accurate jumper.</li></ul><p>Short races reward early speed. Longer ones find out the horses that have saved something for the finish. Fields run from 2 to 8 horses.</p>`],
+["weather","Going and weather",`<p>The weather is not known until the race is run, and nobody can choose it: sun about half the time, rain one day in five, with headwinds, tailwinds and snow sharing the remainder. Wet and frozen ground punishes horses that lack balance and have to slip and recover. A headwind slows the field; a tailwind helps it. Weather is recorded with every result, so you can see how your horses handle different conditions.</p>`],
+["raceday","Race day",`<p>A race is set up by its host, who chooses the type, distance, field size, entry fee, and a start time at least 6 minutes ahead (and no more than 30 days). The host may add a bonus to the purse. Owners enter horses until the field is full or the start time passes, and may withdraw their horse for a full refund before the start.</p><p>Once the start time has passed, anyone can start the race, and a moment later anyone can finish it. The result is fixed by the horses’ genetics and by a random seed from the blockchain that nobody could have known in advance, so no one can arrange the outcome. If you have a horse in a race, the site will take you to the replay as soon as it is run.</p><p>The <b>winner takes the entire purse</b>: all entry fees plus the host bonus. If the field doesn’t fill, the purse is simply smaller. A race with fewer than two runners is called off and every fee and bonus is returned. A race abandoned for 7 days can be called off by anyone.</p>`],
+["temperament","Temperament",`<p>Temperament is the most underrated aptitude. <b>Patience</b> shapes how a horse likes to run its race. <b>Consistency</b> narrows the gap between its good days and its bad ones. <b>Composure</b> lets a horse run closer to its limit without slipping up. <b>Competitiveness</b> is the horse’s response to company: some find another gear in a big field.</p>`],
+["breeding","Breeding and how traits pass down",`<p>Breeding is how a stable improves. Choose two horses: one of your own, and a second either from your stable or from a stallion standing at stud. The cost is <b>2,000 ACT</b>, plus the stud fee if the second horse is another owner’s. Both parents must be rested (not in a race) and have at least 5 longevity, and each loses 5. You name the foal, and the name is permanent.</p><p>Each of the 200 switches is settled separately. From each parent the foal takes either the Dominant switch (75% of the time) or the Recessive one (25%). Of the two copies it receives, one is chosen at random to be its Dominant, the other its Recessive. There is a small chance, 1 in 200, that a copy flips by mutation.</p><p>In practice: a switch that is on in a parent’s Dominant copy and off in its Recessive passes on as “on” about 75% of the time. If the opposite, only about 25%. A parent is only as good as what it carries. The preview shows the chance of each switch being active in the foal, plus the likely range of rating.</p><p>The foal’s generation is one higher than its more senior parent, and it is born with a full 20 longevity.</p>`],
+["strategy","Breeding for quality",`<ul><li><b>Expect steady progress, not leaps.</b> Pairing two good horses typically produces a foal a couple of points better than their average. Over several generations it adds up.</li><li><b>Look beyond the rating.</b> A horse’s hidden Recessive copy matters. Two horses with good complementary hidden strengths can outbreed two seemingly better ones.</li><li><b>Complement, don’t duplicate.</b> Pair a horse that is strong where its mate is weak. Identical weak spots are very likely to pass on.</li><li><b>Breed several foals.</b> Each foal is a fresh draw. Keep the best and sell or retire the rest.</li><li><b>Specialise gradually.</b> If you want a strong jumper or a stayer, choose parents with the most active switches in that area, but allow for the risk that a particular trait will not turn up.</li><li><b>Mind the work.</b> Breeding uses five longevity points, equal to five races.</li></ul>`],
+["looks","Colour and markings",`<p>Four traits of appearance are inherited in exactly the same way: coat colour, face and leg markings, body pattern, and mane and tail. Each has ten variants, with a visible and a hidden copy, and a small chance of a mutation to something entirely new. Looks do not affect racing, but they make a horse your own, and a rare combination attracts buyers.</p>`],
+["stud","Standing at stud",`<p>Owners can offer a horse at stud and set a fee. Other owners may then breed to it and the fee is paid to you. The horse stays in your stable and keeps racing, but each service costs it 5 longevity, just as it costs the other parent. Set a fee that reflects what the horse brings. You can change it or withdraw the horse at any time.</p>`],
+["market","The market",`<p>Horses may be bought and sold between owners at a price of the seller’s choosing. While a horse is listed it is held by the market until sold or withdrawn. The market takes no commission: the seller receives the whole price. A horse that is racing cannot be listed.</p>`],
+["costs","Costs at a glance",`<ul><li>Starter horse: <b>10,000 ACT</b></li><li>Breeding: <b>2,000 ACT</b>, plus any stud fee</li><li>Entering a race: the entry fee set by the host</li><li>Market: no fee</li><li>Network fees: a small amount of ETH on Base for each transaction. Keep a little in the wallet.</li></ul>`],
+["glossary","Glossary",`<dl><dt>Dam / Sire</dt><dd>Mother and father. In this stable any horse can be either.</dd><dt>Foal</dt><dd>A newly bred horse.</dd><dt>Generation</dt><dd>How many breedings from a starter. Starters are 0.</dd><dt>Stud</dt><dd>A horse offered for breeding to other owners.</dd><dt>Purse</dt><dd>The winner’s prize: all entry fees plus the host bonus.</dd><dt>Going</dt><dd>The condition of the ground, here shaped by the weather.</dd><dt>Stayer</dt><dd>A horse suited to longer distances.</dd></dl>`]];
+V.guide=function(){const sel=view.sec||"first";
+  return`<h2>Encyclopedia</h2><p class="mu">A short guide to how the stable works.</p><div class="row" style="margin-bottom:10px">${ENC.map(([k,t])=>`<a href="#" class="tag${sel===k?" sel":""}" data-a="sec" data-v="${k}" style="${sel===k?"background:var(--gold);color:#000":""}">${t}</a>`).join("")}</div>${ENC.filter(e=>e[0]===sel).map(([k,t,b])=>`<div class="card enc"><h3>${t}</h3>${b}</div>`).join("")}`};
+
 /* ============================ GLUE ============================ */
 const ACT={
-  go:v=>view={p:v},horse:v=>view={p:"horse",id:+v},result:v=>view={p:"result",id:+v,shown:false},
+  go:v=>view={p:v},sec:v=>view={p:"guide",sec:v},horse:v=>view={p:"horse",id:+v},result:v=>view={p:"result",id:+v,shown:false},
   wallet:()=>{openWallet();return false},closew:()=>{closeWallet();return false},pickw:v=>{pickWallet(v);return false},
   switchnet:()=>{ensureBase().then(()=>refreshAll(true)).catch(e=>toast(errText(e)));return false},
   disc:()=>{disconnect();refreshAll(true);return false},
@@ -1680,7 +1701,7 @@ setInterval(pollLive,5000);
 function render(){
   if(!V[view.p]){view={p:"stable"};depth=0}
   $("#wallet").innerHTML=headWallet();
-  $("#nav").innerHTML=Object.entries(PAGES).map(([k,v])=>`<a href="#" data-a="go" data-v="${k}" class="${view.p===k?"sel":""}">${v}</a>`).join("")+`<a href="#" data-a="reload" title="Reload from the blockchain">↻ Refresh</a>`+buyLink();
+  $("#nav").innerHTML=Object.entries(PAGES).map(([k,v])=>`<a href="#" data-a="go" data-v="${k}" class="${view.p===k?"sel":""}">${v}</a>`).join("")+`<a href="#" data-a="reload" title="Reload from the blockchain">↻ Refresh</a>`+buyLink()+`<a href="#" data-a="go" data-v="guide" class="${view.p==="guide"?"sel":""}">Encyclopedia</a>`;
   const banner=(C.busy?`<div class="card" id="busy" style="border-color:var(--gold)">⏳ ${esc(C.busy)}</div>`:"")+(C.err?`<div class="card" style="border-color:var(--accent)">${esc(C.err)} <button class="alt" data-a="reload">Try again</button></div>`:"")+(W.acct&&W.chainId!==CFG.chainId?`<div class="card" style="border-color:var(--accent)">Your wallet is on the wrong network. <button data-a="switchnet">Switch to Base</button></div>`:"");
   const keep=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.f,pos=document.activeElement&&document.activeElement.selectionStart;
   $("#main").innerHTML=(depth>0?'<p><button class="alt" data-a="back">← Back</button></p>':"")+banner+V[view.p]();

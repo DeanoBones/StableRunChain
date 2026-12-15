@@ -1303,6 +1303,12 @@ const C={total:0,nextRace:1,races:{},studs:[],listings:[],pendS:[],pendB:[],act:
 const MAXU=(1n<<256n)-1n;
 const FORM={};C.watching={};C.seen={};const val=(k,d)=>FORM[k]!==undefined?FORM[k]:d;
 const RTYPES=["flat","dirt","hurdles","chase"],RLAB=["Flat","Dirt","Hurdles","Steeplechase"];
+const RN_A=["Marlow","Ashdown","Kingsclere","Hartley","Whitcombe","Ravensmoor","Elmstead","Fairholme","Greywell","Hollin","Larkhill","Netherby","Oakridge","Pemberton","Rosedene","Stanhope","Thornbury","Wexcombe","Yarrow","Brackenridge","Goldcrest","Willowmere","Foxhollow","Silverdale","Heatherton","Ironbridge","Redcliffe","Starling","Midsummer","Harvest"];
+const RN_S=[["Sprint","Dash","Sprint Stakes"],["Mile","Stakes","Handicap"],["Cup","Classic","Gold Cup"]],RN_T=[null,["Dirt Dash","Sandy Stakes","Dirt Cup"],["Hurdle","Novices’ Hurdle","Hurdle Handicap"],["Chase","Gold Chase","Fence Handicap"]];
+function raceName(r){let x=Math.imul((r.id||0)+7,2654435761)>>>0;x^=x>>>15;x=Math.imul(x,2246822519)>>>0;x^=x>>>13;
+  const a=RN_A[x%RN_A.length],k=(x>>>8)%3,l=RTYPES[r.rtype]!==undefined&&r.rtype>0?RN_T[r.rtype]:RN_S[r.dist<=1200?0:r.dist<=1600?1:2];
+  return"The "+a+" "+l[k]}
+const raceTitle=r=>raceName(r)+" (race #"+r.id+")";
 const me=()=>W.acct,isMe=a=>!!W.acct&&same(a,W.acct);
 const horseList=()=>Object.values(S.horses);
 const mine=()=>horseList().filter(h=>!h.burned&&isMe(h.owner));
@@ -1476,7 +1482,7 @@ async function doCreateRace(){
     await sendTx("Create race",CFG.race,F.createRace,[t,d,start,max,fee,bonus],status);toast("The race is on the card.")})}
 async function doJoin(v){
   const r=C.races[+v],hid=+val("join"+v,mineFree()[0]&&mineFree()[0].id);if(!r||!hid)return toast("Choose a horse first.");
-  if(!ok("Enter "+S.horses[hid].name+" in race #"+r.id+"?\nEntry fee "+actStr(r.entryFee)+"."))return;
+  if(!ok("Enter "+S.horses[hid].name+" in “"+raceName(r)+"” (race #"+r.id+")?\nEntry fee "+actStr(r.entryFee)+"."))return;
   await run(async()=>{needEth();await needActAllow(CFG.race,"race",r.entryFee,"the race");await sendTx("Enter race",CFG.race,F.join,[r.id,hid],status);toast("Entry accepted.")})}
 async function doLeave(v){const[rid,hid]=v.split(":").map(Number);await run(async()=>{needEth();await sendTx("Leave race",CFG.race,F.leave,[rid,hid],status);toast("Your horse has been withdrawn and the entry fee returned.")})}
 async function doRunRace(v){
@@ -1513,8 +1519,8 @@ async function doBurn(v){const h=S.horses[+v];
 let liveTitle=null;
 function announce(r){
   const watching=view.p==="result"&&!view.shown;
-  if(watching){toast("Your race #"+r.id+" has finished. Find it under Races → Results.");return}
-  toast("Your race #"+r.id+" is under way!");
+  if(watching){toast("“"+raceName(r)+"” has finished. Find it under Races → Results.");return}
+  toast("“"+raceName(r)+"” is under way!");
   if(document.hidden){liveTitle=document.title;document.title="🏇 Your race is live! · Stable Run"}
   navTo({p:"result",id:r.id,shown:false})}
 function liveCheck(){
@@ -1522,7 +1528,7 @@ function liveCheck(){
   if(C.busy)return;
   for(const id of Object.keys(C.watching)){const r=C.races[id];if(!r||C.seen[id])continue;
     if(r.state===3&&r.result){C.seen[id]=1;delete C.watching[id];announce(r);return}
-    if(r.state===4){C.seen[id]=1;delete C.watching[id];toast("Race #"+id+" was cancelled. Any fee you paid has been returned.")}}}
+    if(r.state===4){C.seen[id]=1;delete C.watching[id];toast("“"+raceName(C.races[id]||{id})+"” was called off. Any fee you paid has been returned.")}}}
 async function pollLive(){
   if(!W.acct||C.busy||C.loading||C.polling)return;
   const ids=Object.keys(C.watching).filter(id=>{const r=C.races[id];return r&&(r.state===1||r.state===2)});
@@ -1601,7 +1607,7 @@ races(){
   const free=mineFree();
   const card1=r=>{const full=r.entrants.length>=r.maxRunners,prize=r.entryFee*BigInt(r.entrants.length)+r.hostBonus,fullPrize=r.entryFee*BigInt(r.maxRunners)+r.hostBonus,mineIn=r.entrants.filter(e=>isMe(e.owner));
     const started=t>=r.startTime;
-    return`<div class="card"><h3>Race #${r.id} · ${RLAB[r.rtype]} ${r.dist}m</h3><span class="mu">Host ${isMe(r.host)?"You":addrLink(r.host)} · ${r.state===2?"Locked, waiting for the result":started?"Start time passed":`Starts ${when(r.startTime)} (<span data-cd="${r.startTime}">${ago(r.startTime-t)}</span>)`}</span>
+    return`<div class="card"><h3>${raceName(r)} <span class="mu" style="font-weight:400">· race #${r.id} · ${RLAB[r.rtype]} ${r.dist}m</span></h3><span class="mu">Host ${isMe(r.host)?"You":addrLink(r.host)} · ${r.state===2?"Locked, waiting for the result":started?"Start time passed":`Starts ${when(r.startTime)} (<span data-cd="${r.startTime}">${ago(r.startTime-t)}</span>)`}</span>
     <p>${r.entrants.length}/${r.maxRunners} entered · Entry ${r.entryFee?actStr(r.entryFee):"free"} · Host bonus ${actStr(r.hostBonus)} · Prize pot <b>${actStr(prize)}</b> now, growing to ${actStr(fullPrize)} if the field fills</p>
     <p class="mu">Runners: ${r.entrants.map(e=>(S.horses[e.horseId]?link(e.horseId):"#"+e.horseId)+(isMe(e.owner)?" (you)":"")).join(", ")||"none yet"}</p>
     <div class="row">${r.state===1&&!started?(full?'<span class="tag">Field is full</span>':W.acct?(free.length?`<select data-f="join${r.id}">${horseOpts(free,+val("join"+r.id,free[0].id))}</select><button data-a="join" data-v="${r.id}">Enter</button>`:'<span class="mu">You have no free horse to enter.</span>'):'<button data-a="wallet">Connect to enter</button>'):""}
@@ -1618,10 +1624,10 @@ races(){
    <label>Starts at (your time)<input data-f="rstart" type="datetime-local" value="${esc(val("rstart",defStart()))}" style="width:auto"></label>
    <button data-a="createrace">Create race</button></div><p class="mu">Allow at least 6 minutes before the start. Any host bonus is added to the purse now and returned if the race is called off. Once the start time has passed, anyone may send the field off.</p><p class="mu"><b>Purse:</b> the winner takes every entry fee plus the host bonus. If the field doesn’t fill, the purse is simply smaller. With fewer than two runners the race is called off and all fees and the bonus are returned.</p></div>
   <h3>Open and upcoming</h3>${C.loaded?"":"<p class='mu'>Loading…</p>"}${open.map(card1).join("")||'<p class="mu">No open races. Create one above.</p>'}
-  <h3>Results</h3>${done.map(r=>{const x=r.result,w=S.horses[x.ids[x.winner]];return`<div class="card row" style="justify-content:space-between"><span><b>Race #${r.id}</b> · ${RLAB[r.rtype]} ${r.dist}m · ${WEATHER[x.weather]} · Winner: ${w?link(w.id):"#"+x.ids[x.winner]}</span><button class="alt" data-a="result" data-v="${r.id}">Watch</button></div>`}).join("")||'<p class="mu">No results yet.</p>'}`},
+  <h3>Results</h3>${done.map(r=>{const x=r.result,w=S.horses[x.ids[x.winner]];return`<div class="card row" style="justify-content:space-between"><span><b>${raceName(r)}</b> <span class="mu">#${r.id}</span> · ${RLAB[r.rtype]} ${r.dist}m · ${WEATHER[x.weather]} · Winner: ${w?link(w.id):"#"+x.ids[x.winner]}</span><button class="alt" data-a="result" data-v="${r.id}">Watch</button></div>`}).join("")||'<p class="mu">No results yet.</p>'}`},
 result(){
   const r=C.races[view.id];if(!r||!r.result)return C.loaded?"Race not found or not finished yet.":"Loading…";const rp=buildReplay(r);if(!rp)return"Race data not available.";const n=rp.rows.length;
-  return`<div class="stagehead"><h2>Race #${r.id} · ${RLAB[r.rtype]}</h2><span class="mono">${r.dist}m · ${wl(rp.weather)} · Prize ${actStr(r.entryFee*BigInt(n)+r.hostBonus)}</span></div><div class="stagewrap"><canvas id="track" aria-label="Animated horse race"></canvas><div class="tote" id="tote" aria-live="polite"><span class="l0">Horses are loading into the stalls.</span></div></div><div class="board" id="board" style="height:${n*44}px"></div><div class="after"><button class="btn hot" data-a="reveal" id="afterBtn" hidden>See the result</button><button class="linkbtn" data-a="reveal">Skip to result</button><button class="linkbtn" data-a="result" data-v="${r.id}">Replay</button></div>
+  return`<div class="stagehead"><h2>${raceName(r)}</h2><span class="mono">Race #${r.id} · ${RLAB[r.rtype]} · ${r.dist}m · ${wl(rp.weather)} · Prize ${actStr(r.entryFee*BigInt(n)+r.hostBonus)}</span></div><div class="stagewrap"><canvas id="track" aria-label="Animated horse race"></canvas><div class="tote" id="tote" aria-live="polite"><span class="l0">Horses are loading into the stalls.</span></div></div><div class="board" id="board" style="height:${n*44}px"></div><div class="after"><button class="btn hot" data-a="reveal" id="afterBtn" hidden>See the result</button><button class="linkbtn" data-a="reveal">Skip to result</button><button class="linkbtn" data-a="result" data-v="${r.id}">Replay</button></div>
   <div id="res" class="card" hidden><h3>Winner: ${esc(rp.rows[0].name)}</h3>${rp.bad?`<p class="mu" style="color:var(--accent)">Note: ${rp.bad} replayed time(s) differ from the chain. The official times below come from the chain.</p>`:'<p class="mu">Replayed from the seed stored on the blockchain. The times match the contract exactly.</p>'}<div class="scroll"><table><tr><th>Pos</th><th>Horse</th><th>Gen</th><th>Owner</th><th>Time</th><th>Prize</th>${rp.rows[0].s.map((x,i)=>`<th>${(i+1)*200}m</th>`).join("")}</tr>${rp.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${link(x.id)}</td><td>${x.gen}</td><td>${ownerName(x.owner)}</td><td>${fmt(x.t)}</td><td>${x.won?actStr(x.won):"–"}</td>${x.s.map(t=>`<td>${t.toFixed(2)}</td>`).join("")}</tr>`).join("")}</table></div><h3 style="margin-top:12px">What happened</h3>${rp.rows.map(x=>`<p><b>${esc(x.name)}</b>: <span class="mu">${x.ev.map(e=>`<span class="${e.good?"up":"down"}">${e.txt}</span> at ${(e.i+1)*200}m`).join(", ")||"a clean run"}</span></p>`).join("")}<p class="mu"><a href="${CFG.explorer}/address/${CFG.race}" target="_blank" rel="noopener">Race contract on Basescan</a></p></div>`},
 breed(){
   if(!W.acct)return`<h2>Breeding</h2>${needWallet()}`;
@@ -1679,6 +1685,17 @@ V.guide=function(){const sel=view.sec||"first";
   return`<h2>Encyclopedia</h2><p class="mu">A short guide to how the stable works.</p><div class="row" style="margin-bottom:10px">${ENC.map(([k,t])=>`<a href="#" class="tag${sel===k?" sel":""}" data-a="sec" data-v="${k}" style="${sel===k?"background:var(--gold);color:#000":""}">${t}</a>`).join("")}</div>${ENC.filter(e=>e[0]===sel).map(([k,t,b])=>`<div class="card enc"><h3>${t}</h3>${b}</div>`).join("")}`};
 
 /* ============================ GLUE ============================ */
+/* splash */
+(function(){let seen=0;try{seen=sessionStorage.getItem("stablerun-splash")}catch(e){}
+if(seen||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+const st=document.createElement("style");st.textContent="#splash{position:fixed;inset:0;z-index:9999;background:#0b0f0c center/cover no-repeat url(splash.jpg);opacity:0;transition:opacity .9s ease;cursor:pointer}#splash.in{opacity:1}#splash small{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#fff9;font:13px system-ui,sans-serif;letter-spacing:.08em}";document.head.appendChild(st);
+const d=document.createElement("div");d.id="splash";d.innerHTML="<small>Click to enter</small>";document.body.appendChild(d);
+const img=new Image();let gone=0;
+const end=()=>{if(gone)return;gone=1;try{sessionStorage.setItem("stablerun-splash","1")}catch(e){}d.classList.remove("in");setTimeout(()=>{d.remove();st.remove()},1000)};
+img.onerror=()=>{gone=1;d.remove();st.remove()};
+img.onload=()=>{requestAnimationFrame(()=>d.classList.add("in"));setTimeout(end,3200)};
+img.src="splash.jpg";d.addEventListener("click",end)})();
+
 const ACT={
   go:v=>view={p:v},sec:v=>view={p:"guide",sec:v},horse:v=>view={p:"horse",id:+v},result:v=>view={p:"result",id:+v,shown:false},
   wallet:()=>{openWallet();return false},closew:()=>{closeWallet();return false},pickw:v=>{pickWallet(v);return false},

@@ -1305,7 +1305,7 @@ const FORM={};C.watching={};C.seen={};const val=(k,d)=>FORM[k]!==undefined?FORM[
 const RTYPES=["flat","dirt","hurdles","chase"],RLAB=["Flat","Dirt","Hurdles","Steeplechase"];
 const RN_A=["Marlow","Ashdown","Kingsclere","Hartley","Whitcombe","Ravensmoor","Elmstead","Fairholme","Greywell","Hollin","Larkhill","Netherby","Oakridge","Pemberton","Rosedene","Stanhope","Thornbury","Wexcombe","Yarrow","Brackenridge","Goldcrest","Willowmere","Foxhollow","Silverdale","Heatherton","Ironbridge","Redcliffe","Starling","Midsummer","Harvest"];
 const RN_S=[["Sprint","Dash","Sprint Stakes"],["Mile","Stakes","Handicap"],["Cup","Classic","Gold Cup"]],RN_T=[null,["Dirt Dash","Sandy Stakes","Dirt Cup"],["Hurdle","Novices’ Hurdle","Hurdle Handicap"],["Chase","Gold Chase","Fence Handicap"]];
-function raceName(r){let x=Math.imul((r.id||0)+7,2654435761)>>>0;x^=x>>>15;x=Math.imul(x,2246822519)>>>0;x^=x>>>13;
+function raceName(r){let x=Math.imul((r.id||0)+7,2654435761)>>>0;x=(x^(x>>>15))>>>0;x=Math.imul(x,2246822519)>>>0;x=(x^(x>>>13))>>>0;
   const a=RN_A[x%RN_A.length],k=(x>>>8)%3,l=RTYPES[r.rtype]!==undefined&&r.rtype>0?RN_T[r.rtype]:RN_S[r.dist<=1200?0:r.dist<=1600?1:2];
   return"The "+a+" "+l[k]}
 const raceTitle=r=>raceName(r)+" (race #"+r.id+")";

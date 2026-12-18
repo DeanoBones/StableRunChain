@@ -1363,6 +1363,7 @@ async function loadHorses(ids){
   const res=await multi(calls);let p=0;
   ids.forEach(id=>{const old=S.horses[id],known=old&&old.d,a=res[p++],o=res[p++],l=res[p++],g=known?null:res[p++];
     if(!a.ok)return;
+    if(!known&&(!g.ok||(g.v[0]===0n&&g.v[1]===0n)))return;
     const gn=known?[0n,0n,"0x"]:g.v;
     const h=mkHorse(id,a.v[0],known?{0:0n,1:0n,2:"0x"}:gn,o.ok?o.v[0]:null,l.ok&&l.v[0],old);
     if(known){h.d=old.d;h.r=old.r;h.name=old.name}
@@ -1454,7 +1455,9 @@ async function finishPending(kind,pid){
   const rc=await sendTx(kind==="starter"?"Claim starter horse":"Welcome the foal",CFG.factory,kind==="starter"?F.claimStarter:F.revealBreed,[pid],status);
   const lg=logsOf(rc,CFG.factory,EV.horseCreated)[0];if(!lg)throw new Error("Done, but could not find the new horse. Check My Stable.");
   const id=Number(BigInt(lg.topics[2]));FORM.sname="";
-  await loadHorses([id]);view=kind==="starter"?{p:"horse",id,fresh:1}:{p:"breed",foal:id,pa:view.a,pb:view.b};toast(kind==="starter"?"Welcome to the stable. Your new thoroughbred has arrived.":"A foal is born!")}
+  for(let i=0;i<8&&!(S.horses[id]&&S.horses[id].d);i++){await loadHorses([id]);if(!(S.horses[id]&&S.horses[id].d))await new Promise(r=>setTimeout(r,1500))}
+  if(!(S.horses[id]&&S.horses[id].d))throw new Error("Your horse was created, but the network is slow to show it. Press Refresh in a moment and it will appear in My Stable.");
+  view=kind==="starter"?{p:"horse",id,fresh:1}:{p:"breed",foal:id,pa:view.a,pb:view.b};toast(kind==="starter"?"Welcome to the stable. Your new thoroughbred has arrived.":"A foal is born!")}
 async function doClaim(v){const[kind,pid]=v.split(":");
   await run(async()=>{needEth();const b=await blockNumber(),p=(kind==="starter"?C.pendS:C.pendB).find(x=>x.pid===+pid);
     if(p&&b<=p.block){status("Waiting for the next block…");await waitBlock(p.block+1,status)}
